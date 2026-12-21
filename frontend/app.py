@@ -182,14 +182,14 @@ def render_feedback_table(records: list[dict[str, Any]], *, alt: str) -> None:
         width="stretch",
         alt=alt,
         column_config={
-            "ID": st.column_config.NumberColumn("ID", format="%d", width="small"),
-            "Student USN": st.column_config.TextColumn("Student USN", width="small"),
-            "Course": st.column_config.TextColumn("Course", width="medium"),
-            "Rating": st.column_config.NumberColumn("Rating", format="%d / 5", width="small"),
-            "Comments": st.column_config.TextColumn("Comments", width="large"),
-            "Status": st.column_config.TextColumn("Status", width="small"),
-            "Created At": st.column_config.TextColumn("Created At", width="medium"),
-            "Updated At": st.column_config.TextColumn("Updated At", width="medium"),
+            "ID": st.column_config.NumberColumn("ID", format="%d", width=48),
+            "Student USN": st.column_config.TextColumn("Student USN", width=110),
+            "Course": st.column_config.TextColumn("Course", width=170),
+            "Rating": st.column_config.NumberColumn("Rating", format="%d / 5", width=72),
+            "Comments": st.column_config.TextColumn("Comments", width=260),
+            "Status": st.column_config.TextColumn("Status", width=86),
+            "Created At": st.column_config.TextColumn("Created At", width=142),
+            "Updated At": st.column_config.TextColumn("Updated At", width=142),
         },
     )
 
@@ -334,7 +334,7 @@ if selected_page == "Dashboard":
                     )
                     st.echarts_chart(
                         {
-                            "tooltip": {"trigger": "item", "formatter": "{b}: {c} ({d}%)"},
+                            "tooltip": {"trigger": "item", "formatter": "{b}: {@Count} ({d}%)"},
                             "legend": {"bottom": 0},
                             "dataset": {"source": status_df},
                             "series": [
@@ -344,7 +344,7 @@ if selected_page == "Dashboard":
                                     "radius": ["42%", "70%"],
                                     "center": ["50%", "44%"],
                                     "encode": {"itemName": "Status", "value": "Count"},
-                                    "label": {"show": True, "formatter": "{b}: {c}"},
+                                    "label": {"show": True, "formatter": "{b}: {@Count}"},
                                 }
                             ],
                         },

@@ -1,6 +1,9 @@
 # Local offline-safe dual light/dark Streamlit theme based on the BI dashboard palette.
 # External Google Fonts are intentionally omitted so the app runs cleanly without internet access.
 
+[browser]
+gatherUsageStats = false
+
 [theme]
 baseFontSize = 14
 baseFontWeight = 400
