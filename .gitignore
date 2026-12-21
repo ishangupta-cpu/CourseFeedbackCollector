@@ -1,12 +1,23 @@
-# Virtual environment
+# Virtual environments
 venv/
 .venv/
+env/
+ENV/
 
-# Python cache and bytecode
+# Node dependencies
+node_modules/
+
+# Python cache, bytecode, and build files
 __pycache__/
 *.py[cod]
 *$py.class
 .pytest_cache/
+build/
+dist/
+*.egg-info/
+*.egg
+.mypy_cache/
+.ruff_cache/
 
 # Test and temporary SQLite files
 test_*.db
@@ -14,9 +25,19 @@ test_*.db
 *.db-shm
 *.db-wal
 
-# Environment / secrets
+# Environment variables, API keys, and secrets
 .env
 .env.*
+*.env
+*.key
+*.pem
+*.p12
+*.pfx
+.streamlit/secrets.toml
+secrets.toml
+credentials.json
+*api_key*
+*apikey*
 
 # OS / Editor files
 .DS_Store
