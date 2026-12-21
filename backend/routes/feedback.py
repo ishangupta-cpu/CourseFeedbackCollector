@@ -1,0 +1,183 @@
+"""FastAPI route definitions for feedback CRUD, search, and dashboard statistics."""
+
+import sqlite3
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+
+from backend import crud
+from backend.database import get_db
+from backend.schemas import DashboardStats, FeedbackCreate, FeedbackResponse, FeedbackUpdate
+
+VALID_STATUSES = {"Submitted", "Reviewed"}
+
+feedback_router = APIRouter(prefix="/feedback", tags=["Feedback"])
+dashboard_router = APIRouter(prefix="/dashboard", tags=["Dashboard"])
+
+
+@feedback_router.post(
+    "",
+    response_model=FeedbackResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Create new course feedback",
+)
+def create_feedback_endpoint(
+    payload: FeedbackCreate,
+    conn: sqlite3.Connection = Depends(get_db),
+):
+    try:
+        return crud.create_feedback(conn, payload)
+    except crud.DuplicateFeedbackError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+
+@feedback_router.get(
+    "",
+    response_model=list[FeedbackResponse],
+    status_code=status.HTTP_200_OK,
+    summary="Retrieve all feedback records",
+)
+def list_feedback_endpoint(conn: sqlite3.Connection = Depends(get_db)):
+    return crud.get_all_feedback(conn)
+
+
+@feedback_router.get(
+    "/search",
+    response_model=list[FeedbackResponse],
+    status_code=status.HTTP_200_OK,
+    summary="Search and filter feedback records",
+)
+def search_feedback_endpoint(
+    feedback_id: str | None = Query(
+        default=None, description="Exact or partial Feedback ID (digits only)"
+    ),
+    student_usn: str | None = Query(
+        default=None, description="Partial match for Student USN"
+    ),
+    course: str | None = Query(default=None, description="Partial match for Course"),
+    comments: str | None = Query(default=None, description="Partial match for Comments"),
+    rating: int | None = Query(default=None, ge=1, le=5, description="Filter by rating (1-5)"),
+    feedback_status: str | None = Query(
+        default=None,
+        alias="status",
+        description="Filter by status: Submitted or Reviewed",
+    ),
+    conn: sqlite3.Connection = Depends(get_db),
+):
+    if feedback_id is not None and feedback_id.strip():
+        cleaned_id = feedback_id.strip()
+        if not cleaned_id.isdigit():
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Feedback ID search must contain digits only.",
+            )
+
+    if feedback_status is not None and feedback_status.strip():
+        cleaned_status = feedback_status.strip()
+        if cleaned_status not in VALID_STATUSES:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Status filter must be either 'Submitted' or 'Reviewed'.",
+            )
+        feedback_status = cleaned_status
+    else:
+        feedback_status = None
+
+    return crud.search_feedback(
+        conn=conn,
+        feedback_id=feedback_id,
+        student_usn=student_usn,
+        course=course,
+        comments=comments,
+        rating=rating,
+        status=feedback_status,
+    )
+
+
+@feedback_router.get(
+    "/{feedback_id}",
+    response_model=FeedbackResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Retrieve a single feedback record by ID",
+)
+def get_feedback_endpoint(
+    feedback_id: int,
+    conn: sqlite3.Connection = Depends(get_db),
+):
+    if feedback_id <= 0:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Feedback ID must be a positive integer.",
+        )
+    record = crud.get_feedback_by_id(conn, feedback_id)
+    if record is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Feedback record with ID {feedback_id} was not found.",
+        )
+    return record
+
+
+@feedback_router.put(
+    "/{feedback_id}",
+    response_model=FeedbackResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Update an existing feedback record",
+)
+def update_feedback_endpoint(
+    feedback_id: int,
+    payload: FeedbackUpdate,
+    conn: sqlite3.Connection = Depends(get_db),
+):
+    if feedback_id <= 0:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Feedback ID must be a positive integer.",
+        )
+    try:
+        updated = crud.update_feedback(conn, feedback_id, payload)
+    except crud.DuplicateFeedbackError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+    if updated is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Feedback record with ID {feedback_id} was not found.",
+        )
+    return updated
+
+
+@feedback_router.delete(
+    "/{feedback_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Delete a feedback record by ID",
+)
+def delete_feedback_endpoint(
+    feedback_id: int,
+    conn: sqlite3.Connection = Depends(get_db),
+):
+    if feedback_id <= 0:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Feedback ID must be a positive integer.",
+        )
+    deleted = crud.delete_feedback(conn, feedback_id)
+    if not deleted:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Feedback record with ID {feedback_id} was not found.",
+        )
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@dashboard_router.get(
+    "/stats",
+    response_model=DashboardStats,
+    status_code=status.HTTP_200_OK,
+    summary="Retrieve live dashboard statistics",
+)
+def dashboard_stats_endpoint(conn: sqlite3.Connection = Depends(get_db)):
+    return crud.get_dashboard_stats(conn)
