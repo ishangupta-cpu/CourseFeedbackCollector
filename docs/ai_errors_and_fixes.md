@@ -91,3 +91,17 @@ This log records only **actual errors** encountered while building and verifying
 - **Investigation Step:** Confirmed `GET /docs` returned HTTP `200` and `GET /openapi.json` returned the full schema locally, proving the backend itself was healthy.
 - **Fix Implemented:** Documented this offline behavior in `README.md` and omitted the blank `09_swagger_docs.png` screenshot rather than fabricating an image.
 - **Verification Result:** All 8 Streamlit UI screenshots are genuine, populated, and visually verified; `/openapi.json` works fully offline.
+
+---
+
+## Issue 7: `StreamlitWidgetAlreadyInstantiatedError` on Log Out
+
+- **Error Description:** Clicking the **Log out** button in the Student portal raised a Streamlit session-state exception instead of returning to the login page.
+- **Error Message:**
+  ```text
+  streamlit.errors.StreamlitWidgetAlreadyInstantiatedError: st.session_state['student_nav_page'] cannot be modified after the widget with that key is instantiated.
+  ```
+- **Root Cause:** `logout_current_user()` assigned `st.session_state.student_nav_page = "Submit feedback"` inside an `if st.button("Log out"):` branch after `st.radio(..., key="student_nav_page")` had already been rendered on that run.
+- **Investigation Step:** Caught automatically by headless Chrome verification (`verify_auth_portals.py`).
+- **Fix Implemented:** Bound the **Log out** button to `on_click=logout_current_user` (removing the manual `st.rerun()` call inside the callback) so session state resets safely before widgets instantiate on the next rerun.
+- **Verification Result:** Re-running `verify_auth_portals.py` completed Student login → Log out → Teacher login → Dashboard cleanly with zero errors.

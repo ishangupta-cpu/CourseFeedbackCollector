@@ -32,11 +32,16 @@ When student feedback is collected and tracked manually using paper forms or spr
 
 ## 3. Features
 
-- **Dashboard:** Live KPI metric cards (total feedback, submitted count, reviewed count, average rating), rating distribution bar chart, review status donut chart, and recent feedback table.
-- **Add Feedback:** Mandatory fields (`Student USN`, `Course`, `Rating`, `Comments`), integer rating restriction (`1`–`5`), blank/whitespace rejection, duplicate rejection, default `Submitted` status, and automatic form reset after successful submission.
-- **View All Feedback:** Clean tabular view displaying `ID`, `Student USN`, `Course`, `Rating`, `Comments`, `Status`, `Created At`, and `Updated At`, with empty-state handling and refresh button.
-- **Manage Feedback (Edit, Status, Delete):** Select any record to edit all fields, toggle review status between `Submitted` and `Reviewed`, refresh `updated_at`, prevent duplicate student-course conflicts, and delete records only after explicit confirmation.
-- **Search & Filter:** Server-side partial text matching (`Feedback ID`, `Student USN`, `Course`, `Comments`) combined with exact `Rating` and `Status` filters, active filter summary, clear-filters button, and empty-match state.
+### Authentication & Role-Based Portals
+- **Student Portal** (`Student USN`, `Birthdate`, `ID card number` — Sign In & Create Account):
+  - **Submit Feedback:** Submit course feedback locked to the logged-in student's USN, integer rating (`1`–`5`), blank/whitespace rejection, duplicate rejection (`409`), default `Submitted` status, and automatic form reset after success.
+  - **My Feedback:** View only the logged-in student's own submitted feedback and its current review status.
+- **Teacher Portal** (`Name`, `Email`, `Password` — Sign In & Create Account):
+  - **Dashboard:** Live KPI metric cards (total feedback, submitted count, reviewed count, average rating), rating distribution bar chart, review status donut chart, and recent feedback table.
+  - **View All Feedback:** Clean tabular view displaying `ID`, `Student USN`, `Course`, `Rating`, `Comments`, `Status`, `Created At`, and `Updated At`, with empty-state handling and refresh button.
+  - **Manage Feedback (Edit, Status, Delete):** Select any record to edit all fields, toggle review status between `Submitted` and `Reviewed`, refresh `updated_at`, prevent duplicate student-course conflicts, and delete records only after explicit confirmation.
+  - **Search & Filter:** Server-side partial text matching (`Feedback ID`, `Student USN`, `Course`, `Comments`) combined with exact `Rating` and `Status` filters, active filter summary, clear-filters button, and empty-match state.
+- **Security:** Passwords, student ID card numbers, and session tokens are salted/hashed with Python stdlib `hashlib` (`PBKDF2-HMAC-SHA256` & `SHA-256`) on the FastAPI backend. No credentials are hardcoded in source code.
 - **API Documentation:** Interactive FastAPI Swagger UI available at `/docs`.
 
 ---
@@ -108,23 +113,36 @@ Table: `feedback`
 
 Table constraint: `UNIQUE(student_usn, course)` (case-insensitive via `COLLATE NOCASE`).
 
-The database and table are created automatically on FastAPI startup using `CREATE TABLE IF NOT EXISTS`, preserving all existing records.
+Authentication tables (created automatically on startup without touching existing `feedback` rows):
+
+- `students`: `id`, `student_usn` (`UNIQUE COLLATE NOCASE`), `birthdate`, `id_card_hash`, `id_card_salt`, `created_at`
+- `teachers`: `id`, `name`, `email` (`UNIQUE COLLATE NOCASE`), `password_hash`, `password_salt`, `created_at`
+- `sessions`: `token_hash` (`PRIMARY KEY`), `role` (`'student'` / `'teacher'`), `user_id`, `created_at`
+
+All tables are created automatically on FastAPI startup using `CREATE TABLE IF NOT EXISTS`, preserving all existing records.
 
 ---
 
 ## 7. REST API Endpoints
 
-| Method | Endpoint | Purpose | Success Code | Error Codes |
-| --- | --- | --- | --- | --- |
-| `GET` | `/` | API welcome message | `200` | — |
-| `GET` | `/health` | Backend health check | `200` | — |
-| `POST` | `/feedback` | Create a feedback record (default status `Submitted`) | `201` | `400`, `409`, `422`, `500` |
-| `GET` | `/feedback` | Retrieve all feedback records | `200` | `500` |
-| `GET` | `/feedback/search` | Search and filter records | `200` | `400`, `422`, `500` |
-| `GET` | `/feedback/{feedback_id}` | Retrieve a single record by ID | `200` | `400`, `404`, `422`, `500` |
-| `PUT` | `/feedback/{feedback_id}` | Update a record and review status | `200` | `400`, `404`, `409`, `422`, `500` |
-| `DELETE` | `/feedback/{feedback_id}` | Delete a record by ID | `204` | `400`, `404`, `422`, `500` |
-| `GET` | `/dashboard/stats` | Retrieve live dashboard statistics | `200` | `500` |
+| Method | Endpoint | Access | Purpose | Success Code | Error Codes |
+| --- | --- | --- | --- | --- | --- |
+| `GET` | `/` | Public | API welcome message | `200` | — |
+| `GET` | `/health` | Public | Backend health check | `200` | — |
+| `POST` | `/auth/student/register` | Public | Register student account (USN, birthdate, ID card number) | `201` | `409`, `422`, `500` |
+| `POST` | `/auth/student/login` | Public | Sign in as student | `200` | `401`, `422`, `500` |
+| `POST` | `/auth/teacher/register` | Public | Register teacher account (name, email, password) | `201` | `409`, `422`, `500` |
+| `POST` | `/auth/teacher/login` | Public | Sign in as teacher | `200` | `401`, `422`, `500` |
+| `GET` | `/auth/me` | Authenticated | Return current user profile | `200` | `401` |
+| `POST` | `/auth/logout` | Authenticated | Invalidate active session token | `204` | `401` |
+| `POST` | `/feedback` | Student only | Submit feedback (own USN only, default `Submitted`) | `201` | `400`, `401`, `403`, `409`, `422`, `500` |
+| `GET` | `/feedback/mine` | Student only | View logged-in student's own feedback | `200` | `401`, `403`, `500` |
+| `GET` | `/feedback` | Teacher only | Retrieve all feedback records | `200` | `401`, `403`, `500` |
+| `GET` | `/feedback/search` | Teacher only | Search and filter records | `200` | `400`, `401`, `403`, `422`, `500` |
+| `GET` | `/feedback/{feedback_id}` | Teacher only | Retrieve a single record by ID | `200` | `400`, `401`, `403`, `404`, `422`, `500` |
+| `PUT` | `/feedback/{feedback_id}` | Teacher only | Update a record and review status | `200` | `400`, `401`, `403`, `404`, `409`, `422`, `500` |
+| `DELETE` | `/feedback/{feedback_id}` | Teacher only | Delete a record by ID | `204` | `400`, `401`, `403`, `404`, `422`, `500` |
+| `GET` | `/dashboard/stats` | Teacher only | Retrieve live dashboard statistics | `200` | `401`, `403`, `500` |
 
 ### Supported Query Parameters on `GET /feedback/search`
 
@@ -145,13 +163,15 @@ CourseFeedbackCollector/
 │   └── config.toml            # Offline-safe Streamlit theme and settings
 ├── backend/
 │   ├── __init__.py
+│   ├── auth.py                # Salted hashing, session token checks, RBAC dependencies
 │   ├── main.py                # FastAPI entry point, lifespan, CORS, error handlers
 │   ├── database.py            # SQLite connection, schema init, FastAPI DB dependency
 │   ├── schemas.py             # Pydantic request/response models & validators
-│   ├── crud.py                # Parameterized CRUD, search, and dashboard queries
+│   ├── crud.py                # Parameterized CRUD, auth, search, and dashboard queries
 │   └── routes/
 │       ├── __init__.py
-│       └── feedback.py        # Feedback and dashboard API routers
+│       ├── auth.py            # Student & teacher login/register/logout endpoints
+│       └── feedback.py        # Role-protected feedback and dashboard API routers
 ├── frontend/
 │   └── app.py                 # Streamlit UI (HTTP client only)
 ├── tests/
@@ -238,7 +258,10 @@ Genuine screenshots captured from the live running Streamlit application:
 
 | View | Screenshot |
 | --- | --- |
-| Dashboard (KPIs, Rating Chart, Status Donut, Recent Table) | ![Dashboard](docs/screenshots/01_dashboard.png) |
+| Student Login Portal | ![Student Login](docs/screenshots/00_login_student.png) |
+| Teacher Login Portal | ![Teacher Login](docs/screenshots/00_login_teacher.png) |
+| Student Portal (Submit Feedback & My Feedback) | ![Student Portal](docs/screenshots/02_student_portal.png) |
+| Teacher Dashboard (KPIs, Rating Chart, Status Donut, Recent Table) | ![Dashboard](docs/screenshots/01_dashboard.png) |
 | Add Feedback Form | ![Add Feedback](docs/screenshots/02_add_feedback.png) |
 | View All Feedback Table | ![View Feedback](docs/screenshots/03_view_feedback.png) |
 | Manage Feedback (Edit & Status Toggle) | ![Manage Edit and Status](docs/screenshots/04_manage_edit_status.png) |
@@ -253,7 +276,7 @@ Genuine screenshots captured from the live running Streamlit application:
 
 ## 13. Known Limitations
 
-- **Single-user local deployment:** No authentication or role-based access control is included (out of scope for the lab specification).
+- **No password/ID reset flow:** Self-service reset via email/OTP is intentionally omitted for offline academic deployment.
 - **SQLite concurrency:** SQLite is ideal for local academic workloads and single-server demos; high-concurrency production deployments would migrate to PostgreSQL or MySQL.
 - **Timestamp precision:** SQLite `CURRENT_TIMESTAMP` stores UTC timestamps at 1-second precision (`YYYY-MM-DD HH:MM:SS`).
-- **Local Git identity:** Commits in this repository were created with placeholder local Git identity (`Developer <developer@example.com>`) because no global Git config was present; update `git config user.name` and `git config user.email` before pushing to GitHub.
+- **Manual GitHub sync:** `sync_github.ps1` is a one-command helper (`.\sync_github.ps1 "message"`), not an always-on background file watcher.

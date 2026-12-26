@@ -1,10 +1,15 @@
 """Pydantic request and response schemas for the Course Feedback Collector API."""
 
+import re
+from datetime import date
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 FeedbackStatus = Literal["Submitted", "Reviewed"]
+UserRole = Literal["student", "teacher"]
+
+_EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
 def _strip_and_require_text(value: str, field_label: str) -> str:
@@ -35,6 +40,127 @@ def _validate_exact_int_rating(value: object) -> int:
     if not (1 <= num <= 5):
         raise ValueError("Rating must be between 1 and 5.")
     return num
+
+
+def _validate_birthdate(value: object) -> str:
+    """Validate birthdate string in YYYY-MM-DD format and reject future dates."""
+    if isinstance(value, date):
+        parsed = value
+    elif isinstance(value, str):
+        cleaned = value.strip()
+        try:
+            parsed = date.fromisoformat(cleaned)
+        except ValueError as exc:
+            raise ValueError("Birthdate must be in YYYY-MM-DD format.") from exc
+    else:
+        raise ValueError("Birthdate must be in YYYY-MM-DD format.")
+    if parsed > date.today():
+        raise ValueError("Birthdate cannot be in the future.")
+    return parsed.isoformat()
+
+
+def _validate_email(value: str) -> str:
+    """Validate basic email structure and normalize to lowercase."""
+    cleaned = _strip_and_require_text(value, "Email").lower()
+    if not _EMAIL_PATTERN.match(cleaned):
+        raise ValueError("Please enter a valid email address.")
+    return cleaned
+
+
+class StudentAuthRequest(BaseModel):
+    """Schema for student registration and login."""
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    student_usn: str = Field(..., max_length=50, description="Student University Seat Number")
+    birthdate: str = Field(..., description="Birthdate in YYYY-MM-DD format")
+    id_card_number: str = Field(..., max_length=50, description="Student ID card number")
+
+    @field_validator("student_usn", mode="before")
+    @classmethod
+    def validate_usn(cls, value: str) -> str:
+        return _strip_and_require_text(value, "Student USN")
+
+    @field_validator("birthdate", mode="before")
+    @classmethod
+    def validate_dob(cls, value: object) -> str:
+        return _validate_birthdate(value)
+
+    @field_validator("id_card_number", mode="before")
+    @classmethod
+    def validate_id_card(cls, value: str) -> str:
+        return _strip_and_require_text(value, "ID card number")
+
+
+class TeacherRegisterRequest(BaseModel):
+    """Schema for teacher registration."""
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    name: str = Field(..., max_length=100, description="Teacher full name")
+    email: str = Field(..., max_length=120, description="Teacher email address")
+    password: str = Field(..., max_length=128, description="Password (at least 6 characters)")
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def validate_name(cls, value: str) -> str:
+        return _strip_and_require_text(value, "Name")
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def validate_email_field(cls, value: str) -> str:
+        return _validate_email(value)
+
+    @field_validator("password", mode="before")
+    @classmethod
+    def validate_password(cls, value: str) -> str:
+        cleaned = _strip_and_require_text(value, "Password")
+        if len(cleaned) < 6:
+            raise ValueError("Password must be at least 6 characters long.")
+        return cleaned
+
+
+class TeacherLoginRequest(BaseModel):
+    """Schema for teacher login."""
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    name: str = Field(..., max_length=100, description="Teacher full name")
+    email: str = Field(..., max_length=120, description="Teacher email address")
+    password: str = Field(..., max_length=128, description="Teacher password")
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def validate_name(cls, value: str) -> str:
+        return _strip_and_require_text(value, "Name")
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def validate_email_field(cls, value: str) -> str:
+        return _validate_email(value)
+
+    @field_validator("password", mode="before")
+    @classmethod
+    def validate_password(cls, value: str) -> str:
+        return _strip_and_require_text(value, "Password")
+
+
+class UserInfo(BaseModel):
+    """Authenticated user profile returned by auth endpoints."""
+
+    role: UserRole
+    id: int
+    student_usn: str | None = None
+    name: str | None = None
+    email: str | None = None
+
+
+class AuthResponse(BaseModel):
+    """Response returned upon successful login or registration."""
+
+    access_token: str
+    token_type: Literal["bearer"] = "bearer"
+    user: UserInfo
 
 
 class FeedbackCreate(BaseModel):

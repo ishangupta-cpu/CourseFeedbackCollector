@@ -1,13 +1,28 @@
-"""Parameterized SQLite CRUD, search, and analytics operations."""
+"""Parameterized SQLite CRUD, authentication, search, and analytics operations."""
 
 import sqlite3
 from typing import Any
 
-from backend.schemas import FeedbackCreate, FeedbackUpdate
+from backend.auth import create_session_token, hash_secret, hash_token, verify_secret
+from backend.schemas import (
+    FeedbackCreate,
+    FeedbackUpdate,
+    StudentAuthRequest,
+    TeacherLoginRequest,
+    TeacherRegisterRequest,
+)
 
 
 class DuplicateFeedbackError(Exception):
     """Raised when attempting to store duplicate feedback for the same student and course."""
+
+
+class DuplicateAccountError(Exception):
+    """Raised when registering a student USN or teacher email that already exists."""
+
+
+class InvalidCredentialsError(Exception):
+    """Raised when login credentials do not match any stored account."""
 
 
 def _row_to_dict(row: sqlite3.Row) -> dict[str, Any]:
@@ -18,6 +33,153 @@ def _row_to_dict(row: sqlite3.Row) -> dict[str, Any]:
 def _escape_like(value: str) -> str:
     """Escape SQLite LIKE wildcards so user input is matched literally."""
     return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+def _create_session(conn: sqlite3.Connection, role: str, user_id: int) -> str:
+    """Persist a hashed session token and return the raw bearer token."""
+    raw_token, token_digest = create_session_token()
+    conn.execute(
+        "INSERT INTO sessions (token_hash, role, user_id) VALUES (?, ?, ?)",
+        (token_digest, role, user_id),
+    )
+    conn.commit()
+    return raw_token
+
+
+def delete_session(conn: sqlite3.Connection, raw_token: str) -> None:
+    """Invalidate a session token."""
+    conn.execute("DELETE FROM sessions WHERE token_hash = ?", (hash_token(raw_token),))
+    conn.commit()
+
+
+def register_student(conn: sqlite3.Connection, payload: StudentAuthRequest) -> dict[str, Any]:
+    """Register a new student account and start a session."""
+    id_hash, id_salt = hash_secret(payload.id_card_number)
+    try:
+        cursor = conn.execute(
+            """
+            INSERT INTO students (student_usn, birthdate, id_card_hash, id_card_salt)
+            VALUES (?, ?, ?, ?)
+            """,
+            (payload.student_usn, payload.birthdate, id_hash, id_salt),
+        )
+        conn.commit()
+    except sqlite3.IntegrityError as exc:
+        conn.rollback()
+        if "unique" in str(exc).lower():
+            raise DuplicateAccountError(
+                f"A student account with USN '{payload.student_usn}' already exists. Please sign in."
+            ) from exc
+        raise ValueError("Database constraint violated while registering student.") from exc
+
+    student_id = int(cursor.lastrowid)
+    token = _create_session(conn, "student", student_id)
+    return {
+        "access_token": token,
+        "token_type": "bearer",
+        "user": {
+            "role": "student",
+            "id": student_id,
+            "student_usn": payload.student_usn,
+        },
+    }
+
+
+def login_student(conn: sqlite3.Connection, payload: StudentAuthRequest) -> dict[str, Any]:
+    """Authenticate a student using USN, birthdate, and ID card number."""
+    row = conn.execute(
+        """
+        SELECT id, student_usn, birthdate, id_card_hash, id_card_salt
+        FROM students
+        WHERE student_usn = ?
+        """,
+        (payload.student_usn,),
+    ).fetchone()
+
+    if (
+        row is None
+        or row["birthdate"] != payload.birthdate
+        or not verify_secret(payload.id_card_number, row["id_card_salt"], row["id_card_hash"])
+    ):
+        raise InvalidCredentialsError("Invalid USN, birthdate, or ID card number.")
+
+    student_id = int(row["id"])
+    token = _create_session(conn, "student", student_id)
+    return {
+        "access_token": token,
+        "token_type": "bearer",
+        "user": {
+            "role": "student",
+            "id": student_id,
+            "student_usn": row["student_usn"],
+        },
+    }
+
+
+def register_teacher(conn: sqlite3.Connection, payload: TeacherRegisterRequest) -> dict[str, Any]:
+    """Register a new teacher account and start a session."""
+    pw_hash, pw_salt = hash_secret(payload.password)
+    try:
+        cursor = conn.execute(
+            """
+            INSERT INTO teachers (name, email, password_hash, password_salt)
+            VALUES (?, ?, ?, ?)
+            """,
+            (payload.name, payload.email, pw_hash, pw_salt),
+        )
+        conn.commit()
+    except sqlite3.IntegrityError as exc:
+        conn.rollback()
+        if "unique" in str(exc).lower():
+            raise DuplicateAccountError(
+                f"A teacher account with email '{payload.email}' already exists. Please sign in."
+            ) from exc
+        raise ValueError("Database constraint violated while registering teacher.") from exc
+
+    teacher_id = int(cursor.lastrowid)
+    token = _create_session(conn, "teacher", teacher_id)
+    return {
+        "access_token": token,
+        "token_type": "bearer",
+        "user": {
+            "role": "teacher",
+            "id": teacher_id,
+            "name": payload.name,
+            "email": payload.email,
+        },
+    }
+
+
+def login_teacher(conn: sqlite3.Connection, payload: TeacherLoginRequest) -> dict[str, Any]:
+    """Authenticate a teacher using name, email, and password."""
+    row = conn.execute(
+        """
+        SELECT id, name, email, password_hash, password_salt
+        FROM teachers
+        WHERE email = ?
+        """,
+        (payload.email,),
+    ).fetchone()
+
+    if (
+        row is None
+        or row["name"].strip().lower() != payload.name.strip().lower()
+        or not verify_secret(payload.password, row["password_salt"], row["password_hash"])
+    ):
+        raise InvalidCredentialsError("Invalid name, email, or password.")
+
+    teacher_id = int(row["id"])
+    token = _create_session(conn, "teacher", teacher_id)
+    return {
+        "access_token": token,
+        "token_type": "bearer",
+        "user": {
+            "role": "teacher",
+            "id": teacher_id,
+            "name": row["name"],
+            "email": row["email"],
+        },
+    }
 
 
 def create_feedback(conn: sqlite3.Connection, payload: FeedbackCreate) -> dict[str, Any]:
@@ -50,6 +212,20 @@ def create_feedback(conn: sqlite3.Connection, payload: FeedbackCreate) -> dict[s
         (cursor.lastrowid,),
     ).fetchone()
     return _row_to_dict(row)
+
+
+def get_feedback_for_student(conn: sqlite3.Connection, student_usn: str) -> list[dict[str, Any]]:
+    """Retrieve feedback records belonging to a specific student USN."""
+    rows = conn.execute(
+        """
+        SELECT id, student_usn, course, rating, comments, status, created_at, updated_at
+        FROM feedback
+        WHERE student_usn = ?
+        ORDER BY id DESC
+        """,
+        (student_usn,),
+    ).fetchall()
+    return [_row_to_dict(row) for row in rows]
 
 
 def get_all_feedback(conn: sqlite3.Connection) -> list[dict[str, Any]]:

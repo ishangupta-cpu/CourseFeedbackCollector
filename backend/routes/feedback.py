@@ -1,10 +1,12 @@
-"""FastAPI route definitions for feedback CRUD, search, and dashboard statistics."""
+"""FastAPI route definitions for role-protected feedback CRUD, search, and analytics."""
 
 import sqlite3
+from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 
 from backend import crud
+from backend.auth import require_student, require_teacher
 from backend.database import get_db
 from backend.schemas import DashboardStats, FeedbackCreate, FeedbackResponse, FeedbackUpdate
 
@@ -18,14 +20,22 @@ dashboard_router = APIRouter(prefix="/dashboard", tags=["Dashboard"])
     "",
     response_model=FeedbackResponse,
     status_code=status.HTTP_201_CREATED,
-    summary="Create new course feedback",
+    summary="Submit new course feedback (student only)",
 )
 def create_feedback_endpoint(
     payload: FeedbackCreate,
+    current_student: dict[str, Any] = Depends(require_student),
     conn: sqlite3.Connection = Depends(get_db),
 ):
+    if payload.student_usn.strip().lower() != current_student["student_usn"].strip().lower():
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Students can only submit feedback under their own USN.",
+        )
+
+    scoped_payload = payload.model_copy(update={"student_usn": current_student["student_usn"]})
     try:
-        return crud.create_feedback(conn, payload)
+        return crud.create_feedback(conn, scoped_payload)
     except crud.DuplicateFeedbackError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     except ValueError as exc:
@@ -33,12 +43,28 @@ def create_feedback_endpoint(
 
 
 @feedback_router.get(
+    "/mine",
+    response_model=list[FeedbackResponse],
+    status_code=status.HTTP_200_OK,
+    summary="Retrieve feedback submitted by the logged-in student",
+)
+def list_my_feedback_endpoint(
+    current_student: dict[str, Any] = Depends(require_student),
+    conn: sqlite3.Connection = Depends(get_db),
+):
+    return crud.get_feedback_for_student(conn, current_student["student_usn"])
+
+
+@feedback_router.get(
     "",
     response_model=list[FeedbackResponse],
     status_code=status.HTTP_200_OK,
-    summary="Retrieve all feedback records",
+    summary="Retrieve all feedback records (teacher only)",
 )
-def list_feedback_endpoint(conn: sqlite3.Connection = Depends(get_db)):
+def list_feedback_endpoint(
+    _: dict[str, Any] = Depends(require_teacher),
+    conn: sqlite3.Connection = Depends(get_db),
+):
     return crud.get_all_feedback(conn)
 
 
@@ -46,7 +72,7 @@ def list_feedback_endpoint(conn: sqlite3.Connection = Depends(get_db)):
     "/search",
     response_model=list[FeedbackResponse],
     status_code=status.HTTP_200_OK,
-    summary="Search and filter feedback records",
+    summary="Search and filter feedback records (teacher only)",
 )
 def search_feedback_endpoint(
     feedback_id: str | None = Query(
@@ -63,6 +89,7 @@ def search_feedback_endpoint(
         alias="status",
         description="Filter by status: Submitted or Reviewed",
     ),
+    _: dict[str, Any] = Depends(require_teacher),
     conn: sqlite3.Connection = Depends(get_db),
 ):
     if feedback_id is not None and feedback_id.strip():
@@ -99,10 +126,11 @@ def search_feedback_endpoint(
     "/{feedback_id}",
     response_model=FeedbackResponse,
     status_code=status.HTTP_200_OK,
-    summary="Retrieve a single feedback record by ID",
+    summary="Retrieve a single feedback record by ID (teacher only)",
 )
 def get_feedback_endpoint(
     feedback_id: int,
+    _: dict[str, Any] = Depends(require_teacher),
     conn: sqlite3.Connection = Depends(get_db),
 ):
     if feedback_id <= 0:
@@ -123,11 +151,12 @@ def get_feedback_endpoint(
     "/{feedback_id}",
     response_model=FeedbackResponse,
     status_code=status.HTTP_200_OK,
-    summary="Update an existing feedback record",
+    summary="Update an existing feedback record (teacher only)",
 )
 def update_feedback_endpoint(
     feedback_id: int,
     payload: FeedbackUpdate,
+    _: dict[str, Any] = Depends(require_teacher),
     conn: sqlite3.Connection = Depends(get_db),
 ):
     if feedback_id <= 0:
@@ -153,10 +182,11 @@ def update_feedback_endpoint(
 @feedback_router.delete(
     "/{feedback_id}",
     status_code=status.HTTP_204_NO_CONTENT,
-    summary="Delete a feedback record by ID",
+    summary="Delete a feedback record by ID (teacher only)",
 )
 def delete_feedback_endpoint(
     feedback_id: int,
+    _: dict[str, Any] = Depends(require_teacher),
     conn: sqlite3.Connection = Depends(get_db),
 ):
     if feedback_id <= 0:
@@ -177,7 +207,10 @@ def delete_feedback_endpoint(
     "/stats",
     response_model=DashboardStats,
     status_code=status.HTTP_200_OK,
-    summary="Retrieve live dashboard statistics",
+    summary="Retrieve live dashboard statistics (teacher only)",
 )
-def dashboard_stats_endpoint(conn: sqlite3.Connection = Depends(get_db)):
+def dashboard_stats_endpoint(
+    _: dict[str, Any] = Depends(require_teacher),
+    conn: sqlite3.Connection = Depends(get_db),
+):
     return crud.get_dashboard_stats(conn)

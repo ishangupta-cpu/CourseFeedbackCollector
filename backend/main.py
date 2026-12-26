@@ -9,6 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from backend.database import init_db
+from backend.routes.auth import auth_router
 from backend.routes.feedback import dashboard_router, feedback_router
 
 logger = logging.getLogger(__name__)
@@ -24,10 +25,10 @@ async def lifespan(_: FastAPI):
 app = FastAPI(
     title="Course Feedback Collector API",
     description=(
-        "REST API backend for managing student course feedback, review status, "
-        "search/filtering, and dashboard analytics using SQLite storage."
+        "REST API backend with student and teacher authentication for managing "
+        "student course feedback, review status, search/filtering, and dashboard analytics."
     ),
-    version="1.0.0",
+    version="2.0.0",
     lifespan=lifespan,
 )
 
@@ -61,6 +62,7 @@ async def unhandled_exception_handler(_: Request, exc: Exception) -> JSONRespons
     )
 
 
+app.include_router(auth_router)
 app.include_router(feedback_router)
 app.include_router(dashboard_router)
 
