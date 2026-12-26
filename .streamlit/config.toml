@@ -1,5 +1,5 @@
-# Modern obsidian-dark / pearl-light dual theme with electric indigo, sky cyan, and emerald accents.
-# External fonts are intentionally omitted so the app runs cleanly offline.
+# Clean, minimal, comfortable, offline-safe dual light/dark theme.
+# External fonts are omitted so the app runs cleanly without internet access.
 
 [browser]
 gatherUsageStats = false
@@ -8,16 +8,16 @@ gatherUsageStats = false
 baseFontSize = 16
 baseFontWeight = 400
 codeFontSize = "14px"
-headingFontSizes = ["32px", "21px", "18px", "16px", "15px", "14px"]
-headingFontWeights = [650, 600, 600, 500, 500, 500]
-metricValueFontSize = "2.2rem"
-metricValueFontWeight = 650
-baseRadius = "0.9rem"
-buttonRadius = "0.65rem"
+headingFontSizes = ["32px", "22px", "18px", "16px", "15px", "14px"]
+headingFontWeights = [600, 600, 500, 500, 500, 500]
+metricValueFontSize = "2.15rem"
+metricValueFontWeight = 600
+baseRadius = "0.75rem"
+buttonRadius = "0.6rem"
 showWidgetBorder = true
 showSidebarBorder = true
 linkUnderline = false
-paddingTop = "1.75rem"
+paddingTop = "2rem"
 paddingBottom = "3.5rem"
 
 [theme.sidebar]
@@ -26,74 +26,74 @@ paddingBottom = "1.75rem"
 
 [theme.light]
 primaryColor = "#4F46E5"
-backgroundColor = "#F7F8FC"
-secondaryBackgroundColor = "#FFFFFF"
-codeBackgroundColor = "#EEF0F6"
-textColor = "#0F172A"
+backgroundColor = "#FCFCFD"
+secondaryBackgroundColor = "#F4F5F7"
+codeBackgroundColor = "#F1F2F6"
+textColor = "#18181B"
 linkColor = "#4338CA"
-borderColor = "#E2E6F0"
-codeTextColor = "#334155"
-blueColor = "#0284C7"
+borderColor = "#E6E8EC"
+codeTextColor = "#3F3F46"
+blueColor = "#2563EB"
 greenColor = "#059669"
-yellowColor = "#D97706"
-orangeColor = "#EA580C"
+yellowColor = "#B45309"
+orangeColor = "#C2410C"
 redColor = "#DC2626"
-violetColor = "#7C3AED"
-grayColor = "#64748B"
+violetColor = "#6D28D9"
+grayColor = "#71717A"
 chartCategoricalColors = [
     "#4F46E5",
-    "#06B6D4",
     "#10B981",
+    "#64748B",
     "#8B5CF6",
-    "#F59E0B",
-    "#EC4899",
+    "#0EA5E9",
+    "#D97706",
 ]
-dataframeBorderColor = "#E2E6F0"
-dataframeHeaderBackgroundColor = "#F1F3F9"
-dataframeHeaderTextColor = "#475569"
+dataframeBorderColor = "#E6E8EC"
+dataframeHeaderBackgroundColor = "#F6F7F9"
+dataframeHeaderTextColor = "#52525B"
 
 [theme.dark]
-primaryColor = "#6366F1"
-backgroundColor = "#090B10"
-secondaryBackgroundColor = "#111520"
-codeBackgroundColor = "#171C2B"
-textColor = "#F1F5F9"
+primaryColor = "#818CF8"
+backgroundColor = "#0E1015"
+secondaryBackgroundColor = "#14171F"
+codeBackgroundColor = "#181C26"
+textColor = "#F4F4F5"
 linkColor = "#A5B4FC"
-borderColor = "#1F2638"
-codeTextColor = "#CBD5E1"
-blueColor = "#38BDF8"
+borderColor = "#232734"
+codeTextColor = "#D4D4D8"
+blueColor = "#60A5FA"
 greenColor = "#34D399"
 yellowColor = "#FBBF24"
 orangeColor = "#FB923C"
 redColor = "#F87171"
 violetColor = "#A78BFA"
-grayColor = "#94A3B8"
+grayColor = "#9CA3AF"
 chartCategoricalColors = [
     "#818CF8",
-    "#38BDF8",
     "#2DD4BF",
+    "#64748B",
     "#A78BFA",
-    "#F472B6",
+    "#38BDF8",
     "#FBBF24",
 ]
-dataframeBorderColor = "#1F2638"
-dataframeHeaderBackgroundColor = "#0E121C"
-dataframeHeaderTextColor = "#94A3B8"
+dataframeBorderColor = "#232734"
+dataframeHeaderBackgroundColor = "#12151C"
+dataframeHeaderTextColor = "#9CA3AF"
 
 [theme.light.sidebar]
-backgroundColor = "#FFFFFF"
-secondaryBackgroundColor = "#F4F5FA"
-codeBackgroundColor = "#ECEEF5"
-textColor = "#0F172A"
-borderColor = "#E2E6F0"
+backgroundColor = "#F8F9FB"
+secondaryBackgroundColor = "#F0F1F5"
+codeBackgroundColor = "#ECEDF2"
+textColor = "#18181B"
+borderColor = "#E6E8EC"
 primaryColor = "#4F46E5"
 linkColor = "#4338CA"
 
 [theme.dark.sidebar]
-backgroundColor = "#06080C"
-secondaryBackgroundColor = "#10141F"
-codeBackgroundColor = "#171C2B"
-textColor = "#F1F5F9"
-borderColor = "#1A2030"
-primaryColor = "#6366F1"
+backgroundColor = "#0B0D11"
+secondaryBackgroundColor = "#14171F"
+codeBackgroundColor = "#181C26"
+textColor = "#F4F4F5"
+borderColor = "#1E222D"
+primaryColor = "#818CF8"
 linkColor = "#A5B4FC"
