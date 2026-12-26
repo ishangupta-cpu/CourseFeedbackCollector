@@ -545,8 +545,15 @@ def test_dashboard_stats_empty_and_populated(client: TestClient):
         "total_feedback": 0,
         "submitted_count": 0,
         "reviewed_count": 0,
+        "review_rate": 0.0,
         "average_rating": 0.0,
         "rating_distribution": {"1": 0, "2": 0, "3": 0, "4": 0, "5": 0},
+        "course_stats": [],
+        "trend_points": [],
+        "total_sparkline": [],
+        "submitted_sparkline": [],
+        "reviewed_sparkline": [],
+        "avg_rating_sparkline": [],
     }
 
     r1 = _submit_as_student(client, "1MS22CS001", "Course A", 5, "Great")
@@ -563,12 +570,18 @@ def test_dashboard_stats_empty_and_populated(client: TestClient):
     assert stats["total_feedback"] == 3
     assert stats["submitted_count"] == 2
     assert stats["reviewed_count"] == 1
+    assert stats["review_rate"] == 33.3
     assert stats["average_rating"] == 3.67
     assert stats["rating_distribution"] == {"1": 0, "2": 1, "3": 0, "4": 1, "5": 1}
+    assert len(stats["course_stats"]) == 3
+    assert stats["course_stats"][0]["course"] == "Course A"
+    assert len(stats["trend_points"]) == 3
+    assert stats["total_sparkline"] == [1, 2, 3]
 
     client.delete(f"/feedback/{r3['id']}", headers=t_headers)
     stats_after = client.get("/dashboard/stats", headers=t_headers).json()
     assert stats_after["total_feedback"] == 2
+    assert stats_after["review_rate"] == 50.0
     assert stats_after["average_rating"] == 4.5
     assert stats_after["rating_distribution"]["2"] == 0
 

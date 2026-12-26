@@ -374,7 +374,7 @@ def search_feedback(
 
 
 def get_dashboard_stats(conn: sqlite3.Connection) -> dict[str, Any]:
-    """Compute live dashboard statistics directly from the feedback table."""
+    """Compute live dashboard statistics, course breakdown, and trends from feedback."""
     summary = conn.execute(
         """
         SELECT
@@ -400,10 +400,82 @@ def get_dashboard_stats(conn: sqlite3.Connection) -> dict[str, Any]:
         if rating_key in distribution:
             distribution[rating_key] = int(row["count"])
 
+    course_rows = conn.execute(
+        """
+        SELECT
+            course,
+            COUNT(*) AS count,
+            ROUND(AVG(rating), 2) AS average_rating,
+            COALESCE(SUM(CASE WHEN status = 'Reviewed' THEN 1 ELSE 0 END), 0) AS reviewed_count
+        FROM feedback
+        GROUP BY course COLLATE NOCASE
+        ORDER BY average_rating DESC, count DESC, course ASC
+        """
+    ).fetchall()
+
+    course_stats = [
+        {
+            "course": row["course"],
+            "count": int(row["count"]),
+            "average_rating": float(row["average_rating"]),
+            "reviewed_count": int(row["reviewed_count"]),
+        }
+        for row in course_rows
+    ]
+
+    ordered_rows = conn.execute(
+        """
+        SELECT id, rating, status
+        FROM feedback
+        ORDER BY id ASC
+        """
+    ).fetchall()
+
+    trend_points: list[dict[str, Any]] = []
+    total_sparkline: list[int] = []
+    submitted_sparkline: list[int] = []
+    reviewed_sparkline: list[int] = []
+    avg_rating_sparkline: list[float] = []
+
+    running_sum = 0
+    cum_submitted = 0
+    cum_reviewed = 0
+    for idx, row in enumerate(ordered_rows, start=1):
+        rating_val = int(row["rating"])
+        running_sum += rating_val
+        running_avg = round(running_sum / idx, 2)
+        if row["status"] == "Reviewed":
+            cum_reviewed += 1
+        else:
+            cum_submitted += 1
+
+        trend_points.append(
+            {
+                "label": f"#{row['id']}",
+                "rating": rating_val,
+                "running_average": running_avg,
+            }
+        )
+        total_sparkline.append(idx)
+        submitted_sparkline.append(cum_submitted)
+        reviewed_sparkline.append(cum_reviewed)
+        avg_rating_sparkline.append(running_avg)
+
+    total_count = int(summary["total_feedback"])
+    reviewed_count = int(summary["reviewed_count"])
+    review_rate = round((reviewed_count / total_count) * 100, 1) if total_count > 0 else 0.0
+
     return {
-        "total_feedback": int(summary["total_feedback"]),
+        "total_feedback": total_count,
         "submitted_count": int(summary["submitted_count"]),
-        "reviewed_count": int(summary["reviewed_count"]),
+        "reviewed_count": reviewed_count,
+        "review_rate": review_rate,
         "average_rating": float(summary["average_rating"]),
         "rating_distribution": distribution,
+        "course_stats": course_stats,
+        "trend_points": trend_points[-12:],
+        "total_sparkline": total_sparkline[-12:],
+        "submitted_sparkline": submitted_sparkline[-12:],
+        "reviewed_sparkline": reviewed_sparkline[-12:],
+        "avg_rating_sparkline": avg_rating_sparkline[-12:],
     }

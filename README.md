@@ -37,7 +37,7 @@ When student feedback is collected and tracked manually using paper forms or spr
   - **Submit Feedback:** Submit course feedback locked to the logged-in student's USN, integer rating (`1`–`5`), blank/whitespace rejection, duplicate rejection (`409`), `Submitting` status while composing that updates to `Submitted` upon submission, and automatic form reset after success.
   - **My Feedback:** View only the logged-in student's own submitted feedback and its current review status.
 - **Teacher Portal** (`Name`, `Email`, `Password` — Sign In & Create Account):
-  - **Dashboard:** Minimal KPI cards (total, submitted, reviewed, average rating), rating distribution bar chart, thin status donut chart, and recent feedback table.
+  - **Dashboard:** Bento analytics grid featuring KPI cards with live sparklines, a glowing gradient rating distribution bar chart, a rounded-cap review completion arc gauge, a rounded-pad status donut chart, a horizontal gradient course-rating bar chart, a smooth gradient satisfaction trend area spline, and a recent feedback table with inline rating progress bars.
   - **All Feedback:** Clean tabular view displaying `ID`, `Student USN`, `Course`, `Rating`, `Comments`, `Status`, `Created At`, and `Updated At`, with empty-state handling and refresh button.
   - **Manage Feedback (Read-Only Review & Delete):** Submitted student feedback content is strictly read-only for teachers (`PUT /feedback/{id}` returns `403`). Teachers can toggle review status (`Submitted` ↔ `Reviewed`) via `PATCH /feedback/{id}/status` and delete records only after explicit confirmation.
   - **Search & Filter:** Server-side partial text matching (`Feedback ID`, `Student USN`, `Course`, `Comments`) combined with exact `Rating` and `Status` filters, active filter summary, clear-filters button, and empty-match state.
@@ -263,7 +263,8 @@ Genuine screenshots captured from the live running Streamlit application:
 | Teacher Login Portal | ![Teacher Login](docs/screenshots/00_login_teacher.png) |
 | Student Portal (Submitting State) | ![Student Portal](docs/screenshots/02_student_portal.png) |
 | Student Portal (Submitted Confirmation) | ![Student Submitted](docs/screenshots/02b_student_submitted.png) |
-| Teacher Dashboard (KPIs, Rating Chart, Status Donut, Recent Table) | ![Dashboard](docs/screenshots/01_dashboard.png) |
+| Teacher Dashboard — Bento KPIs, Gradient Bars, Arc Gauge & Donut | ![Dashboard](docs/screenshots/01_dashboard.png) |
+| Teacher Dashboard — Course Ratings, Satisfaction Trend & Progress Table | ![Dashboard Lower](docs/screenshots/01b_dashboard_lower.png) |
 | Add Feedback Form | ![Add Feedback](docs/screenshots/02_add_feedback.png) |
 | View All Feedback Table | ![View Feedback](docs/screenshots/03_view_feedback.png) |
 | Manage Feedback (Read-Only Review & Status Toggle) | ![Manage Review and Status](docs/screenshots/04_manage_edit_status.png) |

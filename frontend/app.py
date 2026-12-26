@@ -235,9 +235,15 @@ def render_feedback_table(records: list[dict[str, Any]], *, alt: str) -> None:
         column_config={
             "ID": st.column_config.NumberColumn("ID", format="%d", width=64),
             "Student USN": st.column_config.TextColumn("Student USN", width=135),
-            "Course": st.column_config.TextColumn("Course", width=210),
-            "Rating": st.column_config.NumberColumn("Rating", format="%d / 5", width=95),
-            "Comments": st.column_config.TextColumn("Comments", width=310),
+            "Course": st.column_config.TextColumn("Course", width=205),
+            "Rating": st.column_config.ProgressColumn(
+                "Rating",
+                format="%d / 5",
+                min_value=0,
+                max_value=5,
+                width=120,
+            ),
+            "Comments": st.column_config.TextColumn("Comments", width=290),
             "Status": st.column_config.TextColumn("Status", width=115),
             "Created At": st.column_config.TextColumn("Created At", width=175),
             "Updated At": st.column_config.TextColumn("Updated At", width=175),
@@ -617,13 +623,13 @@ elif current_user["role"] == "student":
 else:
     selected_page = st.session_state.teacher_nav_page
 
-    # --- Dashboard ---
+    # --- Dashboard (Bento analytics grid with gradients, sparklines & gauge) ---
     if selected_page == "Dashboard":
         with st.container(horizontal=True, vertical_alignment="center"):
-            st.title("Dashboard", anchor=False)
+            st.title("Dashboard", icon=":material/insights:", anchor=False)
             if st.button("Refresh", icon=":material/refresh:", key="dash_refresh"):
                 st.rerun()
-        st.caption("Live summary across all student feedback.")
+        st.caption("Live feedback intelligence powered by FastAPI & SQLite.")
 
         stats_ok, stats, stats_err = fetch_dashboard_stats()
         records_ok, records, records_err = fetch_all_feedback()
@@ -634,33 +640,67 @@ else:
             total = int(stats["total_feedback"])
             submitted = int(stats["submitted_count"])
             reviewed = int(stats["reviewed_count"])
+            review_rate = float(stats.get("review_rate", 0.0))
             avg_rating = float(stats["average_rating"])
             rating_dist: dict[str, int] = stats["rating_distribution"]
+            course_stats: list[dict[str, Any]] = stats.get("course_stats", [])
+            trend_points: list[dict[str, Any]] = stats.get("trend_points", [])
 
+            total_spark = stats.get("total_sparkline") or None
+            submitted_spark = stats.get("submitted_sparkline") or None
+            reviewed_spark = stats.get("reviewed_sparkline") or None
+            avg_spark = stats.get("avg_rating_sparkline") or None
+
+            # Row 1: KPI cards with live sparklines
             kpi_cols = st.columns(4)
             with kpi_cols[0]:
-                st.metric("Total", total, border=True)
+                st.metric(
+                    "Total feedback",
+                    total,
+                    border=True,
+                    chart_data=total_spark,
+                    chart_type="area",
+                )
             with kpi_cols[1]:
-                st.metric("Submitted", submitted, border=True)
+                st.metric(
+                    "Submitted",
+                    submitted,
+                    border=True,
+                    chart_data=submitted_spark,
+                    chart_type="bar",
+                )
             with kpi_cols[2]:
-                st.metric("Reviewed", reviewed, border=True)
+                st.metric(
+                    "Reviewed",
+                    reviewed,
+                    border=True,
+                    chart_data=reviewed_spark,
+                    chart_type="area",
+                )
             with kpi_cols[3]:
                 avg_display = f"{avg_rating:.2f} / 5" if total > 0 else "—"
-                st.metric("Average rating", avg_display, border=True)
+                st.metric(
+                    "Average rating",
+                    avg_display,
+                    border=True,
+                    chart_data=avg_spark,
+                    chart_type="line",
+                )
 
             st.space("small")
 
-            chart_col1, chart_col2 = st.columns(2)
+            # Row 2: Bento trio (Gradient Bars | Glowing Arc Gauge | Rounded Donut)
+            bento_a, bento_b, bento_c = st.columns([1.35, 0.95, 1.05])
 
-            with chart_col1:
+            with bento_a:
                 with st.container(border=True):
-                    st.subheader("Ratings", anchor=False)
+                    st.subheader("Rating distribution", icon=":material/bar_chart:", anchor=False)
                     if total == 0:
                         st.info("No feedback yet.")
                     else:
                         dist_df = pd.DataFrame(
                             {
-                                "Rating": [f"{score} / 5" for score in range(1, 6)],
+                                "Rating": [f"{score}★" for score in range(1, 6)],
                                 "Count": [
                                     int(rating_dist.get(str(score), 0)) for score in range(1, 6)
                                 ],
@@ -668,35 +708,122 @@ else:
                         )
                         st.echarts_chart(
                             {
-                                "tooltip": {"trigger": "axis"},
+                                "tooltip": {
+                                    "trigger": "axis",
+                                    "axisPointer": {"type": "shadow"},
+                                },
                                 "dataset": {"source": dist_df},
-                                "grid": {"left": 36, "right": 16, "top": 28, "bottom": 30},
+                                "grid": {"left": 38, "right": 18, "top": 30, "bottom": 34},
                                 "xAxis": {
                                     "type": "category",
+                                    "axisLine": {"show": False},
                                     "axisTick": {"show": False},
                                 },
                                 "yAxis": {
                                     "type": "value",
                                     "minInterval": 1,
-                                    "splitLine": {"lineStyle": {"opacity": 0.14}},
+                                    "splitLine": {"lineStyle": {"type": "dashed", "opacity": 0.16}},
                                 },
                                 "series": [
                                     {
                                         "type": "bar",
+                                        "name": "Feedback",
                                         "barWidth": "46%",
-                                        "name": "Count",
                                         "encode": {"x": "Rating", "y": "Count"},
-                                        "label": {"show": True, "position": "top"},
+                                        "itemStyle": {
+                                            "borderRadius": [10, 10, 3, 3],
+                                            "shadowBlur": 14,
+                                            "shadowColor": "rgba(99, 102, 241, 0.35)",
+                                            "color": {
+                                                "type": "linear",
+                                                "x": 0,
+                                                "y": 0,
+                                                "x2": 0,
+                                                "y2": 1,
+                                                "colorStops": [
+                                                    {"offset": 0, "color": "#38BDF8"},
+                                                    {"offset": 0.55, "color": "#818CF8"},
+                                                    {"offset": 1, "color": "#4F46E5"},
+                                                ],
+                                            },
+                                        },
+                                        "label": {"show": True, "position": "top", "fontWeight": 600},
                                     }
                                 ],
                             },
-                            height=330,
-                            alt="Distribution of feedback counts across ratings 1 through 5",
+                            height=310,
+                            alt="Gradient bar chart of feedback counts across ratings 1 through 5",
                         )
 
-            with chart_col2:
+            with bento_b:
                 with st.container(border=True):
-                    st.subheader("Status", anchor=False)
+                    st.subheader("Review progress", icon=":material/speed:", anchor=False)
+                    st.echarts_chart(
+                        {
+                            "series": [
+                                {
+                                    "type": "gauge",
+                                    "startAngle": 215,
+                                    "endAngle": -35,
+                                    "min": 0,
+                                    "max": 100,
+                                    "radius": "88%",
+                                    "center": ["50%", "58%"],
+                                    "progress": {
+                                        "show": True,
+                                        "width": 16,
+                                        "roundCap": True,
+                                        "itemStyle": {
+                                            "shadowBlur": 16,
+                                            "shadowColor": "rgba(45, 212, 191, 0.45)",
+                                            "color": {
+                                                "type": "linear",
+                                                "x": 0,
+                                                "y": 1,
+                                                "x2": 1,
+                                                "y2": 0,
+                                                "colorStops": [
+                                                    {"offset": 0, "color": "#38BDF8"},
+                                                    {"offset": 1, "color": "#2DD4BF"},
+                                                ],
+                                            },
+                                        },
+                                    },
+                                    "pointer": {"show": False},
+                                    "axisLine": {
+                                        "roundCap": True,
+                                        "lineStyle": {
+                                            "width": 16,
+                                            "color": [[1, "rgba(148, 163, 184, 0.16)"]],
+                                        },
+                                    },
+                                    "axisTick": {"show": False},
+                                    "splitLine": {"show": False},
+                                    "axisLabel": {"show": False},
+                                    "title": {
+                                        "show": True,
+                                        "offsetCenter": [0, "34%"],
+                                        "fontSize": 13,
+                                        "color": "#94A3B8",
+                                    },
+                                    "detail": {
+                                        "valueAnimation": True,
+                                        "offsetCenter": [0, "-4%"],
+                                        "fontSize": 34,
+                                        "fontWeight": 700,
+                                        "formatter": "{value}%",
+                                    },
+                                    "data": [{"value": review_rate, "name": "Reviewed rate"}],
+                                }
+                            ]
+                        },
+                        height=310,
+                        alt=f"Review completion gauge showing {review_rate:.1f}% of feedback reviewed",
+                    )
+
+            with bento_c:
+                with st.container(border=True):
+                    st.subheader("Status split", icon=":material/donut_large:", anchor=False)
                     if total == 0:
                         st.info("No feedback yet.")
                     else:
@@ -709,27 +836,183 @@ else:
                         st.echarts_chart(
                             {
                                 "tooltip": {"trigger": "item", "formatter": "{b}: {@Count} ({d}%)"},
-                                "legend": {"bottom": 0},
+                                "legend": {"bottom": 4, "itemWidth": 12, "itemHeight": 12},
                                 "dataset": {"source": status_df},
+                                "color": ["#818CF8", "#2DD4BF"],
                                 "series": [
                                     {
                                         "type": "pie",
                                         "name": "Status",
-                                        "radius": ["44%", "64%"],
+                                        "radius": ["44%", "66%"],
                                         "center": ["50%", "44%"],
+                                        "padAngle": 4,
+                                        "itemStyle": {
+                                            "borderRadius": 8,
+                                            "shadowBlur": 12,
+                                            "shadowColor": "rgba(15, 23, 42, 0.35)",
+                                        },
                                         "encode": {"itemName": "Status", "value": "Count"},
-                                        "label": {"show": True, "formatter": "{b}\n{@Count}"},
+                                        "label": {
+                                            "show": True,
+                                            "position": "inside",
+                                            "formatter": "{@Count}",
+                                            "color": "#090B10",
+                                            "fontWeight": 700,
+                                            "fontSize": 14,
+                                        },
+                                        "labelLine": {"show": False},
                                     }
                                 ],
                             },
-                            height=330,
-                            alt="Breakdown of feedback records by Submitted and Reviewed status",
+                            height=310,
+                            alt="Rounded donut chart showing Submitted and Reviewed feedback counts",
                         )
 
             st.space("small")
 
+            # Row 3: Bento analytics pair (Course Breakdown | Satisfaction Trend)
+            row3_a, row3_b = st.columns([1.25, 1])
+
+            with row3_a:
+                with st.container(border=True):
+                    st.subheader("Average rating by course", icon=":material/school:", anchor=False)
+                    if not course_stats:
+                        st.info("No course ratings yet.")
+                    else:
+                        course_df = pd.DataFrame(course_stats).sort_values(
+                            by=["average_rating", "count"], ascending=[True, True]
+                        )
+                        chart_h = max(280, min(420, 70 + 38 * len(course_df)))
+                        st.echarts_chart(
+                            {
+                                "tooltip": {
+                                    "trigger": "axis",
+                                    "axisPointer": {"type": "shadow"},
+                                },
+                                "dataset": {"source": course_df},
+                                "grid": {"left": 14, "right": 48, "top": 18, "bottom": 26, "containLabel": True},
+                                "xAxis": {
+                                    "type": "value",
+                                    "min": 0,
+                                    "max": 5,
+                                    "splitLine": {"lineStyle": {"type": "dashed", "opacity": 0.14}},
+                                },
+                                "yAxis": {
+                                    "type": "category",
+                                    "axisLine": {"show": False},
+                                    "axisTick": {"show": False},
+                                },
+                                "series": [
+                                    {
+                                        "type": "bar",
+                                        "name": "Avg rating",
+                                        "barWidth": "54%",
+                                        "encode": {
+                                            "x": "average_rating",
+                                            "y": "course",
+                                            "tooltip": ["average_rating", "count", "reviewed_count"],
+                                        },
+                                        "itemStyle": {
+                                            "borderRadius": [0, 8, 8, 0],
+                                            "color": {
+                                                "type": "linear",
+                                                "x": 0,
+                                                "y": 0,
+                                                "x2": 1,
+                                                "y2": 0,
+                                                "colorStops": [
+                                                    {"offset": 0, "color": "#4F46E5"},
+                                                    {"offset": 0.55, "color": "#818CF8"},
+                                                    {"offset": 1, "color": "#2DD4BF"},
+                                                ],
+                                            },
+                                        },
+                                        "label": {
+                                            "show": True,
+                                            "position": "right",
+                                            "formatter": "{@average_rating}",
+                                            "fontWeight": 600,
+                                        },
+                                    }
+                                ],
+                            },
+                            height=chart_h,
+                            alt="Horizontal gradient bar chart showing average student rating per course",
+                        )
+
+            with row3_b:
+                with st.container(border=True):
+                    st.subheader("Satisfaction trend", icon=":material/show_chart:", anchor=False)
+                    if not trend_points:
+                        st.info("No trend data yet.")
+                    else:
+                        trend_df = pd.DataFrame(trend_points)
+                        st.echarts_chart(
+                            {
+                                "tooltip": {"trigger": "axis"},
+                                "dataset": {"source": trend_df},
+                                "grid": {"left": 38, "right": 20, "top": 28, "bottom": 34},
+                                "xAxis": {
+                                    "type": "category",
+                                    "boundaryGap": False,
+                                    "axisLine": {"show": False},
+                                    "axisTick": {"show": False},
+                                },
+                                "yAxis": {
+                                    "type": "value",
+                                    "min": 0,
+                                    "max": 5,
+                                    "splitLine": {"lineStyle": {"type": "dashed", "opacity": 0.14}},
+                                },
+                                "series": [
+                                    {
+                                        "type": "line",
+                                        "name": "Running avg",
+                                        "smooth": True,
+                                        "symbol": "circle",
+                                        "symbolSize": 8,
+                                        "encode": {
+                                            "x": "label",
+                                            "y": "running_average",
+                                            "tooltip": ["running_average", "rating"],
+                                        },
+                                        "lineStyle": {
+                                            "width": 3,
+                                            "color": "#818CF8",
+                                            "shadowBlur": 12,
+                                            "shadowColor": "rgba(129, 140, 248, 0.55)",
+                                        },
+                                        "itemStyle": {
+                                            "color": "#38BDF8",
+                                            "borderColor": "#111520",
+                                            "borderWidth": 2,
+                                        },
+                                        "areaStyle": {
+                                            "color": {
+                                                "type": "linear",
+                                                "x": 0,
+                                                "y": 0,
+                                                "x2": 0,
+                                                "y2": 1,
+                                                "colorStops": [
+                                                    {"offset": 0, "color": "rgba(129, 140, 248, 0.42)"},
+                                                    {"offset": 0.65, "color": "rgba(56, 189, 248, 0.14)"},
+                                                    {"offset": 1, "color": "rgba(17, 21, 32, 0.0)"},
+                                                ],
+                                            }
+                                        },
+                                    }
+                                ],
+                            },
+                            height=280,
+                            alt="Smooth gradient area chart tracking running average rating across submissions",
+                        )
+
+            st.space("small")
+
+            # Row 4: Recent feedback stream
             with st.container(border=True):
-                st.subheader("Recent", anchor=False)
+                st.subheader("Recent feedback", icon=":material/history:", anchor=False)
                 if not records_ok:
                     st.error(records_err or "Failed to load recent feedback.")
                 elif not records:

@@ -245,11 +245,35 @@ class FeedbackResponse(BaseModel):
     updated_at: str
 
 
+class CourseStat(BaseModel):
+    """Per-course aggregated feedback metrics."""
+
+    course: str
+    count: int
+    average_rating: float
+    reviewed_count: int
+
+
+class TrendPoint(BaseModel):
+    """Single submission-order point for rating and growth trend charts."""
+
+    label: str
+    rating: int
+    running_average: float
+
+
 class DashboardStats(BaseModel):
     """Schema returned by the dashboard statistics endpoint."""
 
     total_feedback: int
     submitted_count: int
     reviewed_count: int
+    review_rate: float = 0.0
     average_rating: float
     rating_distribution: dict[str, int]
+    course_stats: list[CourseStat] = []
+    trend_points: list[TrendPoint] = []
+    total_sparkline: list[int] = []
+    submitted_sparkline: list[int] = []
+    reviewed_sparkline: list[int] = []
+    avg_rating_sparkline: list[float] = []
