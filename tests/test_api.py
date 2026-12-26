@@ -388,64 +388,94 @@ def test_invalid_rating_rejected(client: TestClient, bad_rating):
     assert res.status_code == 422
 
 
-def test_update_feedback_and_status_toggle(client: TestClient):
+def test_update_status_only_and_content_edit_forbidden(client: TestClient):
     _, t_headers = _register_teacher(client)
     created = _submit_as_student(
         client, "1MS22CS001", "Database Management Systems", 5, "Initial comment."
     )
     record_id = created["id"]
-    time.sleep(1.1)
 
-    update_payload = {
-        "student_usn": "1MS22CS001",
-        "course": "Database Management Systems",
-        "rating": 4,
-        "comments": "Updated review comment.",
-        "status": "Reviewed",
-    }
-    res_reviewed = client.put(f"/feedback/{record_id}", json=update_payload, headers=t_headers)
-    assert res_reviewed.status_code == 200
-    reviewed = res_reviewed.json()
-    assert reviewed["rating"] == 4
-    assert reviewed["status"] == "Reviewed"
-    assert reviewed["updated_at"] != created["created_at"]
-
-    update_payload["status"] = "Submitted"
-    res_submitted = client.put(f"/feedback/{record_id}", json=update_payload, headers=t_headers)
-    assert res_submitted.status_code == 200
-    assert res_submitted.json()["status"] == "Submitted"
-
-
-def test_update_rejects_invalid_status_and_duplicate(client: TestClient):
-    _, t_headers = _register_teacher(client)
-    rec1 = _submit_as_student(client, "1MS22CS001", "DBMS", 5, "Great")
-    rec2 = _submit_as_student(client, "1MS22CS002", "Operating Systems", 4, "Good")
-
-    bad_status_res = client.put(
-        f"/feedback/{rec1['id']}",
-        json={
-            "student_usn": rec1["student_usn"],
-            "course": rec1["course"],
-            "rating": 5,
-            "comments": "Great",
-            "status": "Approved",
-        },
-        headers=t_headers,
-    )
-    assert bad_status_res.status_code == 422
-
-    conflict_res = client.put(
-        f"/feedback/{rec2['id']}",
+    # Teachers CANNOT edit submitted feedback content via PUT.
+    edit_attempt = client.put(
+        f"/feedback/{record_id}",
         json={
             "student_usn": "1MS22CS001",
-            "course": "DBMS",
-            "rating": 4,
-            "comments": "Collision",
+            "course": "Database Management Systems",
+            "rating": 1,
+            "comments": "Tampered comment",
             "status": "Reviewed",
         },
         headers=t_headers,
     )
-    assert conflict_res.status_code == 409
+    assert edit_attempt.status_code == 403
+    assert "cannot be edited" in edit_attempt.json()["detail"].lower()
+
+    # Original feedback content stays untouched.
+    fetched = client.get(f"/feedback/{record_id}", headers=t_headers).json()
+    assert fetched["rating"] == 5
+    assert fetched["comments"] == "Initial comment."
+
+    # Teachers CAN update review status via PATCH /feedback/{id}/status.
+    time.sleep(1.1)
+    res_reviewed = client.patch(
+        f"/feedback/{record_id}/status",
+        json={"status": "Reviewed"},
+        headers=t_headers,
+    )
+    assert res_reviewed.status_code == 200
+    reviewed = res_reviewed.json()
+    assert reviewed["status"] == "Reviewed"
+    assert reviewed["rating"] == 5
+    assert reviewed["comments"] == "Initial comment."
+    assert reviewed["updated_at"] != created["created_at"]
+
+    res_submitted = client.patch(
+        f"/feedback/{record_id}/status",
+        json={"status": "Submitted"},
+        headers=t_headers,
+    )
+    assert res_submitted.status_code == 200
+    assert res_submitted.json()["status"] == "Submitted"
+
+
+def test_status_endpoint_validation_and_rbac(client: TestClient):
+    _, s_headers = _register_student(client, "1MS22CS001", "2004-01-01", "ID1")
+    _, t_headers = _register_teacher(client)
+    rec = client.post(
+        "/feedback",
+        json=_sample_payload("1MS22CS001", "DBMS", 5, "Great"),
+        headers=s_headers,
+    ).json()
+
+    # Students cannot update status.
+    assert (
+        client.patch(
+            f"/feedback/{rec['id']}/status",
+            json={"status": "Reviewed"},
+            headers=s_headers,
+        ).status_code
+        == 403
+    )
+
+    # Invalid status value rejected.
+    assert (
+        client.patch(
+            f"/feedback/{rec['id']}/status",
+            json={"status": "Approved"},
+            headers=t_headers,
+        ).status_code
+        == 422
+    )
+
+    # Missing ID returns 404.
+    assert (
+        client.patch(
+            "/feedback/9999/status",
+            json={"status": "Reviewed"},
+            headers=t_headers,
+        ).status_code
+        == 404
+    )
 
 
 def test_delete_feedback_and_not_found(client: TestClient):
@@ -460,15 +490,9 @@ def test_delete_feedback_and_not_found(client: TestClient):
     assert client.get(f"/feedback/{record_id}", headers=t_headers).status_code == 404
     assert client.delete(f"/feedback/{record_id}", headers=t_headers).status_code == 404
     assert (
-        client.put(
-            f"/feedback/{record_id}",
-            json={
-                "student_usn": "1MS22CS001",
-                "course": "DBMS",
-                "rating": 3,
-                "comments": "Missing",
-                "status": "Submitted",
-            },
+        client.patch(
+            f"/feedback/{record_id}/status",
+            json={"status": "Reviewed"},
             headers=t_headers,
         ).status_code
         == 404
@@ -487,15 +511,9 @@ def test_search_and_combined_filters(client: TestClient):
     ]
     created_ids = [_submit_as_student(client, *item)["id"] for item in rows]
 
-    client.put(
-        f"/feedback/{created_ids[1]}",
-        json={
-            "student_usn": rows[1][0],
-            "course": rows[1][1],
-            "rating": rows[1][2],
-            "comments": rows[1][3],
-            "status": "Reviewed",
-        },
+    client.patch(
+        f"/feedback/{created_ids[1]}/status",
+        json={"status": "Reviewed"},
         headers=t_headers,
     )
 
@@ -535,15 +553,9 @@ def test_dashboard_stats_empty_and_populated(client: TestClient):
     _submit_as_student(client, "1MS22CS002", "Course B", 4, "Good")
     r3 = _submit_as_student(client, "1MS22CS003", "Course C", 2, "Fair")
 
-    client.put(
-        f"/feedback/{r1['id']}",
-        json={
-            "student_usn": "1MS22CS001",
-            "course": "Course A",
-            "rating": 5,
-            "comments": "Great",
-            "status": "Reviewed",
-        },
+    client.patch(
+        f"/feedback/{r1['id']}/status",
+        json={"status": "Reviewed"},
         headers=t_headers,
     )
 

@@ -226,6 +226,12 @@ class FeedbackUpdate(BaseModel):
         return _validate_exact_int_rating(value)
 
 
+class FeedbackStatusUpdate(BaseModel):
+    """Schema for teachers updating only a feedback record's review status."""
+
+    status: FeedbackStatus = Field(..., description="Review status: Submitted or Reviewed")
+
+
 class FeedbackResponse(BaseModel):
     """Schema returned for a feedback record."""
 

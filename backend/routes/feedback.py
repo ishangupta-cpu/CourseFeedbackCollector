@@ -8,7 +8,13 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from backend import crud
 from backend.auth import require_student, require_teacher
 from backend.database import get_db
-from backend.schemas import DashboardStats, FeedbackCreate, FeedbackResponse, FeedbackUpdate
+from backend.schemas import (
+    DashboardStats,
+    FeedbackCreate,
+    FeedbackResponse,
+    FeedbackStatusUpdate,
+    FeedbackUpdate,
+)
 
 VALID_STATUSES = {"Submitted", "Reviewed"}
 
@@ -150,12 +156,33 @@ def get_feedback_endpoint(
 @feedback_router.put(
     "/{feedback_id}",
     response_model=FeedbackResponse,
-    status_code=status.HTTP_200_OK,
-    summary="Update an existing feedback record (teacher only)",
+    status_code=status.HTTP_403_FORBIDDEN,
+    summary="Disabled: submitted feedback content cannot be edited by teachers",
 )
 def update_feedback_endpoint(
     feedback_id: int,
     payload: FeedbackUpdate,
+    _: dict[str, Any] = Depends(require_teacher),
+):
+    del feedback_id, payload
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail=(
+            "Submitted feedback content cannot be edited by teachers. "
+            "Use PATCH /feedback/{feedback_id}/status to update review status."
+        ),
+    )
+
+
+@feedback_router.patch(
+    "/{feedback_id}/status",
+    response_model=FeedbackResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Update only the review status of a feedback record (teacher only)",
+)
+def update_feedback_status_endpoint(
+    feedback_id: int,
+    payload: FeedbackStatusUpdate,
     _: dict[str, Any] = Depends(require_teacher),
     conn: sqlite3.Connection = Depends(get_db),
 ):
@@ -164,13 +191,7 @@ def update_feedback_endpoint(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Feedback ID must be a positive integer.",
         )
-    try:
-        updated = crud.update_feedback(conn, feedback_id, payload)
-    except crud.DuplicateFeedbackError as exc:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
-    except ValueError as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
-
+    updated = crud.update_feedback_status(conn, feedback_id, payload.status)
     if updated is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

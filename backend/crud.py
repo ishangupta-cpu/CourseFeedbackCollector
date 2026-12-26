@@ -296,6 +296,27 @@ def update_feedback(
     return get_feedback_by_id(conn, feedback_id)
 
 
+def update_feedback_status(
+    conn: sqlite3.Connection, feedback_id: int, status_value: str
+) -> dict[str, Any] | None:
+    """Update only the review status and updated_at timestamp of a feedback record."""
+    existing = get_feedback_by_id(conn, feedback_id)
+    if existing is None:
+        return None
+
+    conn.execute(
+        """
+        UPDATE feedback
+        SET status = ?,
+            updated_at = CURRENT_TIMESTAMP
+        WHERE id = ?
+        """,
+        (status_value, feedback_id),
+    )
+    conn.commit()
+    return get_feedback_by_id(conn, feedback_id)
+
+
 def delete_feedback(conn: sqlite3.Connection, feedback_id: int) -> bool:
     """Delete a feedback record by ID. Returns True if a row was deleted."""
     cursor = conn.execute("DELETE FROM feedback WHERE id = ?", (feedback_id,))

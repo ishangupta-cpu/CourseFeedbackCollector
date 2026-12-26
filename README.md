@@ -34,12 +34,12 @@ When student feedback is collected and tracked manually using paper forms or spr
 
 ### Authentication & Role-Based Portals
 - **Student Portal** (`Student USN`, `Birthdate`, `ID card number` — Sign In & Create Account):
-  - **Submit Feedback:** Submit course feedback locked to the logged-in student's USN, integer rating (`1`–`5`), blank/whitespace rejection, duplicate rejection (`409`), default `Submitted` status, and automatic form reset after success.
+  - **Submit Feedback:** Submit course feedback locked to the logged-in student's USN, integer rating (`1`–`5`), blank/whitespace rejection, duplicate rejection (`409`), `Submitting` status while composing that updates to `Submitted` upon submission, and automatic form reset after success.
   - **My Feedback:** View only the logged-in student's own submitted feedback and its current review status.
 - **Teacher Portal** (`Name`, `Email`, `Password` — Sign In & Create Account):
-  - **Dashboard:** Live KPI metric cards (total feedback, submitted count, reviewed count, average rating), rating distribution bar chart, review status donut chart, and recent feedback table.
-  - **View All Feedback:** Clean tabular view displaying `ID`, `Student USN`, `Course`, `Rating`, `Comments`, `Status`, `Created At`, and `Updated At`, with empty-state handling and refresh button.
-  - **Manage Feedback (Edit, Status, Delete):** Select any record to edit all fields, toggle review status between `Submitted` and `Reviewed`, refresh `updated_at`, prevent duplicate student-course conflicts, and delete records only after explicit confirmation.
+  - **Dashboard:** Minimal KPI cards (total, submitted, reviewed, average rating), rating distribution bar chart, thin status donut chart, and recent feedback table.
+  - **All Feedback:** Clean tabular view displaying `ID`, `Student USN`, `Course`, `Rating`, `Comments`, `Status`, `Created At`, and `Updated At`, with empty-state handling and refresh button.
+  - **Manage Feedback (Read-Only Review & Delete):** Submitted student feedback content is strictly read-only for teachers (`PUT /feedback/{id}` returns `403`). Teachers can toggle review status (`Submitted` ↔ `Reviewed`) via `PATCH /feedback/{id}/status` and delete records only after explicit confirmation.
   - **Search & Filter:** Server-side partial text matching (`Feedback ID`, `Student USN`, `Course`, `Comments`) combined with exact `Rating` and `Status` filters, active filter summary, clear-filters button, and empty-match state.
 - **Security:** Passwords, student ID card numbers, and session tokens are salted/hashed with Python stdlib `hashlib` (`PBKDF2-HMAC-SHA256` & `SHA-256`) on the FastAPI backend. No credentials are hardcoded in source code.
 - **API Documentation:** Interactive FastAPI Swagger UI available at `/docs`.
@@ -140,7 +140,8 @@ All tables are created automatically on FastAPI startup using `CREATE TABLE IF N
 | `GET` | `/feedback` | Teacher only | Retrieve all feedback records | `200` | `401`, `403`, `500` |
 | `GET` | `/feedback/search` | Teacher only | Search and filter records | `200` | `400`, `401`, `403`, `422`, `500` |
 | `GET` | `/feedback/{feedback_id}` | Teacher only | Retrieve a single record by ID | `200` | `400`, `401`, `403`, `404`, `422`, `500` |
-| `PUT` | `/feedback/{feedback_id}` | Teacher only | Update a record and review status | `200` | `400`, `401`, `403`, `404`, `409`, `422`, `500` |
+| `PUT` | `/feedback/{feedback_id}` | Teacher only | Disabled — returns `403` (submitted content cannot be edited) | — | `401`, `403` |
+| `PATCH` | `/feedback/{feedback_id}/status` | Teacher only | Update only review status (`Submitted` / `Reviewed`) | `200` | `400`, `401`, `403`, `404`, `422`, `500` |
 | `DELETE` | `/feedback/{feedback_id}` | Teacher only | Delete a record by ID | `204` | `400`, `401`, `403`, `404`, `422`, `500` |
 | `GET` | `/dashboard/stats` | Teacher only | Retrieve live dashboard statistics | `200` | `401`, `403`, `500` |
 
@@ -264,7 +265,7 @@ Genuine screenshots captured from the live running Streamlit application:
 | Teacher Dashboard (KPIs, Rating Chart, Status Donut, Recent Table) | ![Dashboard](docs/screenshots/01_dashboard.png) |
 | Add Feedback Form | ![Add Feedback](docs/screenshots/02_add_feedback.png) |
 | View All Feedback Table | ![View Feedback](docs/screenshots/03_view_feedback.png) |
-| Manage Feedback (Edit & Status Toggle) | ![Manage Edit and Status](docs/screenshots/04_manage_edit_status.png) |
+| Manage Feedback (Read-Only Review & Status Toggle) | ![Manage Review and Status](docs/screenshots/04_manage_edit_status.png) |
 | Manage Feedback (Delete Confirmation) | ![Delete Confirmation](docs/screenshots/05_manage_delete_confirm.png) |
 | Search & Combined Filter | ![Search and Filter](docs/screenshots/06_search_and_filter.png) |
 | Validation Error Handling | ![Validation Error](docs/screenshots/07_validation_error.png) |

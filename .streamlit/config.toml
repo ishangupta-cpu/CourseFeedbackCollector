@@ -1,5 +1,5 @@
-# Local offline-safe dual light/dark Streamlit theme based on the BI dashboard palette.
-# External Google Fonts are intentionally omitted so the app runs cleanly without internet access.
+# Minimal, calm, offline-safe dual light/dark theme.
+# External fonts are omitted so the app runs cleanly without internet access.
 
 [browser]
 gatherUsageStats = false
@@ -7,97 +7,93 @@ gatherUsageStats = false
 [theme]
 baseFontSize = 14
 baseFontWeight = 400
-codeFontSize = "13px"
-headingFontSizes = ["28px", "20px", "16px", "15px", "14px", "12px"]
-headingFontWeights = [650, 600, 600, 600, 500, 500]
-metricValueFontSize = "1.85rem"
-metricValueFontWeight = 650
-baseRadius = "0.75rem"
-buttonRadius = "0.6rem"
+codeFontSize = "12.5px"
+headingFontSizes = ["26px", "18px", "15px", "14px", "13px", "12px"]
+headingFontWeights = [600, 500, 500, 500, 500, 500]
+metricValueFontSize = "1.75rem"
+metricValueFontWeight = 600
+baseRadius = "0.625rem"
+buttonRadius = "0.5rem"
 showWidgetBorder = true
 showSidebarBorder = true
 linkUnderline = false
-paddingTop = "1rem"
+paddingTop = "1.5rem"
 paddingBottom = "3rem"
 
 [theme.sidebar]
-paddingTop = "1rem"
+paddingTop = "1.25rem"
 paddingBottom = "1.5rem"
 
 [theme.light]
-primaryColor = "#5B5BD6"
-backgroundColor = "#FFFFFF"
-secondaryBackgroundColor = "#F4F4F8"
-codeBackgroundColor = "#F4F4F8"
-textColor = "#14151C"
-linkColor = "#4F4FC4"
-borderColor = "#E4E4EC"
-codeTextColor = "#3E3F52"
-blueColor = "#0B84E5"
-greenColor = "#16A34A"
-yellowColor = "#CA8A04"
-orangeColor = "#EA580C"
+primaryColor = "#4F46E5"
+backgroundColor = "#FCFCFD"
+secondaryBackgroundColor = "#F4F5F7"
+codeBackgroundColor = "#F1F2F6"
+textColor = "#18181B"
+linkColor = "#4338CA"
+borderColor = "#E6E8EC"
+codeTextColor = "#3F3F46"
+blueColor = "#2563EB"
+greenColor = "#059669"
+yellowColor = "#B45309"
+orangeColor = "#C2410C"
 redColor = "#DC2626"
-violetColor = "#7C5BD6"
-grayColor = "#71727F"
+violetColor = "#6D28D9"
+grayColor = "#71717A"
 chartCategoricalColors = [
-    "#5B5BD6",
-    "#0F9D8A",
-    "#E2590F",
-    "#D6409F",
-    "#0B84E5",
-    "#B87A00",
-    "#8E4EC6",
-    "#E5484D",
+    "#4F46E5",
+    "#10B981",
+    "#64748B",
+    "#8B5CF6",
+    "#0EA5E9",
+    "#D97706",
 ]
-dataframeBorderColor = "#E4E4EC"
-dataframeHeaderBackgroundColor = "#F7F7FA"
-dataframeHeaderTextColor = "#5A5B6B"
+dataframeBorderColor = "#E6E8EC"
+dataframeHeaderBackgroundColor = "#F6F7F9"
+dataframeHeaderTextColor = "#52525B"
 
 [theme.dark]
-primaryColor = "#5E5CE6"
-backgroundColor = "#0B0C11"
-secondaryBackgroundColor = "#16171F"
-codeBackgroundColor = "#16171F"
-textColor = "#E9E9F1"
-linkColor = "#A3A6FF"
-borderColor = "#262833"
-codeTextColor = "#C9CADB"
-blueColor = "#3B9BFF"
+primaryColor = "#818CF8"
+backgroundColor = "#0E1015"
+secondaryBackgroundColor = "#14171F"
+codeBackgroundColor = "#181C26"
+textColor = "#F4F4F5"
+linkColor = "#A5B4FC"
+borderColor = "#232734"
+codeTextColor = "#D4D4D8"
+blueColor = "#60A5FA"
 greenColor = "#34D399"
-yellowColor = "#FACC15"
+yellowColor = "#FBBF24"
 orangeColor = "#FB923C"
 redColor = "#F87171"
 violetColor = "#A78BFA"
-grayColor = "#8E90A2"
+grayColor = "#9CA3AF"
 chartCategoricalColors = [
-    "#6E6AE8",
-    "#14A08C",
-    "#E5641A",
-    "#D9529F",
-    "#2F8FE8",
-    "#BC8000",
-    "#9A6BE0",
-    "#E5534B",
+    "#818CF8",
+    "#2DD4BF",
+    "#64748B",
+    "#A78BFA",
+    "#38BDF8",
+    "#FBBF24",
 ]
-dataframeBorderColor = "#262833"
-dataframeHeaderBackgroundColor = "#12131A"
-dataframeHeaderTextColor = "#A4A5B8"
+dataframeBorderColor = "#232734"
+dataframeHeaderBackgroundColor = "#12151C"
+dataframeHeaderTextColor = "#9CA3AF"
 
 [theme.light.sidebar]
-backgroundColor = "#FAFAFC"
-secondaryBackgroundColor = "#F0F0F5"
-codeBackgroundColor = "#F0F0F5"
-textColor = "#14151C"
-borderColor = "#E4E4EC"
-primaryColor = "#5B5BD6"
-linkColor = "#4F4FC4"
+backgroundColor = "#F8F9FB"
+secondaryBackgroundColor = "#F0F1F5"
+codeBackgroundColor = "#ECEDF2"
+textColor = "#18181B"
+borderColor = "#E6E8EC"
+primaryColor = "#4F46E5"
+linkColor = "#4338CA"
 
 [theme.dark.sidebar]
-backgroundColor = "#0F1016"
-secondaryBackgroundColor = "#1A1B24"
-codeBackgroundColor = "#1A1B24"
-textColor = "#E9E9F1"
-borderColor = "#262833"
-primaryColor = "#5E5CE6"
-linkColor = "#A3A6FF"
+backgroundColor = "#0B0D11"
+secondaryBackgroundColor = "#14171F"
+codeBackgroundColor = "#181C26"
+textColor = "#F4F4F5"
+borderColor = "#1E222D"
+primaryColor = "#818CF8"
+linkColor = "#A5B4FC"
