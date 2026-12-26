@@ -5,24 +5,24 @@
 gatherUsageStats = false
 
 [theme]
-baseFontSize = 14
+baseFontSize = 16
 baseFontWeight = 400
-codeFontSize = "12.5px"
-headingFontSizes = ["26px", "18px", "15px", "14px", "13px", "12px"]
-headingFontWeights = [600, 500, 500, 500, 500, 500]
-metricValueFontSize = "1.75rem"
+codeFontSize = "14px"
+headingFontSizes = ["32px", "22px", "18px", "16px", "15px", "14px"]
+headingFontWeights = [600, 600, 500, 500, 500, 500]
+metricValueFontSize = "2.15rem"
 metricValueFontWeight = 600
-baseRadius = "0.625rem"
-buttonRadius = "0.5rem"
+baseRadius = "0.75rem"
+buttonRadius = "0.6rem"
 showWidgetBorder = true
 showSidebarBorder = true
 linkUnderline = false
-paddingTop = "1.5rem"
-paddingBottom = "3rem"
+paddingTop = "2rem"
+paddingBottom = "3.5rem"
 
 [theme.sidebar]
-paddingTop = "1.25rem"
-paddingBottom = "1.5rem"
+paddingTop = "1.5rem"
+paddingBottom = "1.75rem"
 
 [theme.light]
 primaryColor = "#4F46E5"

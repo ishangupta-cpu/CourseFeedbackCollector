@@ -44,6 +44,7 @@ def _init_session_state() -> None:
         "student_nav_page": "Submit feedback",
         "teacher_nav_page": "Dashboard",
         "add_form_version": 0,
+        "last_submitted_feedback": None,
         "flash_success": None,
         "flash_error": None,
         "search_feedback_id": "",
@@ -174,6 +175,7 @@ def logout_current_user() -> None:
         api_request("POST", "/auth/logout")
     st.session_state.auth_token = None
     st.session_state.auth_user = None
+    st.session_state.last_submitted_feedback = None
     st.session_state.student_nav_page = "Submit feedback"
     st.session_state.teacher_nav_page = "Dashboard"
     st.session_state.flash_success = "Signed out."
@@ -182,12 +184,18 @@ def logout_current_user() -> None:
 def complete_login(auth_data: dict[str, Any]) -> None:
     st.session_state.auth_token = auth_data["access_token"]
     st.session_state.auth_user = auth_data["user"]
+    st.session_state.last_submitted_feedback = None
     user = auth_data["user"]
     if user["role"] == "student":
         st.session_state.student_nav_page = "Submit feedback"
     else:
         st.session_state.teacher_nav_page = "Dashboard"
     st.rerun()
+
+
+def start_new_feedback() -> None:
+    st.session_state.last_submitted_feedback = None
+    st.session_state.add_form_version += 1
 
 
 def records_to_dataframe(records: list[dict[str, Any]]) -> pd.DataFrame:
@@ -222,16 +230,17 @@ def render_feedback_table(records: list[dict[str, Any]], *, alt: str) -> None:
         df,
         hide_index=True,
         width="stretch",
+        row_height=42,
         alt=alt,
         column_config={
-            "ID": st.column_config.NumberColumn("ID", format="%d", width=48),
-            "Student USN": st.column_config.TextColumn("Student USN", width=110),
-            "Course": st.column_config.TextColumn("Course", width=170),
-            "Rating": st.column_config.NumberColumn("Rating", format="%d / 5", width=72),
-            "Comments": st.column_config.TextColumn("Comments", width=260),
-            "Status": st.column_config.TextColumn("Status", width=86),
-            "Created At": st.column_config.TextColumn("Created At", width=142),
-            "Updated At": st.column_config.TextColumn("Updated At", width=142),
+            "ID": st.column_config.NumberColumn("ID", format="%d", width=64),
+            "Student USN": st.column_config.TextColumn("Student USN", width=135),
+            "Course": st.column_config.TextColumn("Course", width=210),
+            "Rating": st.column_config.NumberColumn("Rating", format="%d / 5", width=95),
+            "Comments": st.column_config.TextColumn("Comments", width=310),
+            "Status": st.column_config.TextColumn("Status", width=115),
+            "Created At": st.column_config.TextColumn("Created At", width=175),
+            "Updated At": st.column_config.TextColumn("Updated At", width=175),
         },
     )
 
@@ -321,7 +330,7 @@ show_flash_messages()
 # ---------------------------------------------------------------------------
 if current_user is None:
     st.space("medium")
-    _, center_col, _ = st.columns([1.2, 2, 1.2])
+    _, center_col, _ = st.columns([0.9, 2.2, 0.9])
     with center_col:
         st.title("Course Feedback", anchor=False)
         st.caption("Sign in to your portal.")
@@ -475,84 +484,113 @@ elif current_user["role"] == "student":
     student_usn_value = current_user["student_usn"]
 
     if selected_page == "Submit feedback":
-        with st.container(horizontal=True, vertical_alignment="center"):
-            st.title("Submit feedback", anchor=False)
-            st.markdown(render_status_badge("Submitting"))
-        st.caption("One entry per course. Status updates to Submitted once sent.")
+        last_submitted = st.session_state.last_submitted_feedback
 
-        version = st.session_state.add_form_version
+        if last_submitted is not None:
+            with st.container(horizontal=True, vertical_alignment="center"):
+                st.title("Submit feedback", anchor=False)
+                st.markdown(render_status_badge("Submitted"))
+            st.caption("Your feedback has been saved.")
 
-        with st.form(key=f"add_feedback_form_{version}", border=True):
-            col1, col2 = st.columns(2)
-            with col1:
-                st.text_input(
-                    "Student USN",
-                    value=student_usn_value,
-                    disabled=True,
-                    key=f"add_usn_{version}",
+            with st.container(border=True):
+                st.success(
+                    f"Feedback #{last_submitted['id']} submitted successfully.",
+                    icon=":material/check_circle:",
                 )
-                rating = st.selectbox(
-                    "Rating",
-                    options=[1, 2, 3, 4, 5],
-                    index=4,
-                    format_func=lambda r: f"{r} / 5",
-                    key=f"add_rating_{version}",
+                st.table(
+                    {
+                        "Student USN": last_submitted["student_usn"],
+                        "Course": last_submitted["course"],
+                        "Rating": f"{last_submitted['rating']} / 5",
+                        "Comments": last_submitted["comments"],
+                        "Status": last_submitted["status"],
+                        "Submitted At": last_submitted["created_at"],
+                    },
+                    border="horizontal",
+                    alt="Summary of the feedback record just submitted by the student",
                 )
-            with col2:
-                course = st.text_input(
-                    "Course",
-                    placeholder="Database Management Systems",
-                    max_chars=120,
-                    key=f"add_course_{version}",
+                st.button(
+                    "Submit another feedback",
+                    type="primary",
+                    icon=":material/add:",
+                    on_click=start_new_feedback,
                 )
-                st.text_input(
-                    "Status",
-                    value="Submitting",
-                    disabled=True,
-                    key=f"add_status_preview_{version}",
-                )
+        else:
+            with st.container(horizontal=True, vertical_alignment="center"):
+                st.title("Submit feedback", anchor=False)
+                st.markdown(render_status_badge("Submitting"))
+            st.caption("One entry per course. Status changes to Submitted after you submit.")
 
-            comments = st.text_area(
-                "Comments",
-                placeholder="Share concise feedback about content, pace, or labs.",
-                height=140,
-                max_chars=2000,
-                key=f"add_comments_{version}",
-            )
+            version = st.session_state.add_form_version
 
-            submitted_btn = st.form_submit_button(
-                "Submit feedback",
-                type="primary",
-                icon=":material/send:",
-            )
-
-        if submitted_btn:
-            errors = []
-            if not course.strip():
-                errors.append("Course is required.")
-            if not comments.strip():
-                errors.append("Comments are required.")
-
-            if errors:
-                st.error(" ".join(errors))
-            else:
-                payload = {
-                    "student_usn": student_usn_value,
-                    "course": course.strip(),
-                    "rating": int(rating),
-                    "comments": comments.strip(),
-                }
-                ok, created, err, code = api_request("POST", "/feedback", json_data=payload)
-                _handle_unauthorized(code)
-                if ok and isinstance(created, dict):
-                    st.session_state.add_form_version += 1
-                    st.session_state.flash_success = (
-                        f"Feedback #{created['id']} recorded for {created['course']} · "
-                        f"Status: {created['status']}"
+            with st.form(key=f"add_feedback_form_{version}", border=True):
+                col1, col2 = st.columns(2)
+                with col1:
+                    st.text_input(
+                        "Student USN",
+                        value=student_usn_value,
+                        disabled=True,
+                        key=f"add_usn_{version}",
                     )
-                    st.rerun()
+                    rating = st.selectbox(
+                        "Rating",
+                        options=[1, 2, 3, 4, 5],
+                        index=4,
+                        format_func=lambda r: f"{r} / 5",
+                        key=f"add_rating_{version}",
+                    )
+                with col2:
+                    course = st.text_input(
+                        "Course",
+                        placeholder="Database Management Systems",
+                        max_chars=120,
+                        key=f"add_course_{version}",
+                    )
+                    st.text_input(
+                        "Status",
+                        value="Submitting",
+                        disabled=True,
+                        key=f"add_status_preview_{version}",
+                    )
+
+                comments = st.text_area(
+                    "Comments",
+                    placeholder="Share concise feedback about content, pace, or labs.",
+                    height=170,
+                    max_chars=2000,
+                    key=f"add_comments_{version}",
+                )
+
+                submitted_btn = st.form_submit_button(
+                    "Submit feedback",
+                    type="primary",
+                    icon=":material/send:",
+                )
+
+            if submitted_btn:
+                errors = []
+                if not course.strip():
+                    errors.append("Course is required.")
+                if not comments.strip():
+                    errors.append("Comments are required.")
+
+                if errors:
+                    st.error(" ".join(errors))
                 else:
-                    st.error(err or "Submission failed.")
+                    payload = {
+                        "student_usn": student_usn_value,
+                        "course": course.strip(),
+                        "rating": int(rating),
+                        "comments": comments.strip(),
+                    }
+                    ok, created, err, code = api_request("POST", "/feedback", json_data=payload)
+                    _handle_unauthorized(code)
+                    if ok and isinstance(created, dict):
+                        st.session_state.add_form_version += 1
+                        st.session_state.last_submitted_feedback = created
+                        st.rerun()
+                    else:
+                        st.error(err or "Submission failed.")
 
     elif selected_page == "My feedback":
         with st.container(horizontal=True, vertical_alignment="center"):
@@ -652,7 +690,7 @@ else:
                                     }
                                 ],
                             },
-                            height=280,
+                            height=330,
                             alt="Distribution of feedback counts across ratings 1 through 5",
                         )
 
@@ -677,14 +715,14 @@ else:
                                     {
                                         "type": "pie",
                                         "name": "Status",
-                                        "radius": ["52%", "74%"],
+                                        "radius": ["44%", "64%"],
                                         "center": ["50%", "44%"],
                                         "encode": {"itemName": "Status", "value": "Count"},
-                                        "label": {"show": True, "formatter": "{b}: {@Count}"},
+                                        "label": {"show": True, "formatter": "{b}\n{@Count}"},
                                     }
                                 ],
                             },
-                            height=280,
+                            height=330,
                             alt="Breakdown of feedback records by Submitted and Reviewed status",
                         )
 

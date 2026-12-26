@@ -261,7 +261,8 @@ Genuine screenshots captured from the live running Streamlit application:
 | --- | --- |
 | Student Login Portal | ![Student Login](docs/screenshots/00_login_student.png) |
 | Teacher Login Portal | ![Teacher Login](docs/screenshots/00_login_teacher.png) |
-| Student Portal (Submit Feedback & My Feedback) | ![Student Portal](docs/screenshots/02_student_portal.png) |
+| Student Portal (Submitting State) | ![Student Portal](docs/screenshots/02_student_portal.png) |
+| Student Portal (Submitted Confirmation) | ![Student Submitted](docs/screenshots/02b_student_submitted.png) |
 | Teacher Dashboard (KPIs, Rating Chart, Status Donut, Recent Table) | ![Dashboard](docs/screenshots/01_dashboard.png) |
 | Add Feedback Form | ![Add Feedback](docs/screenshots/02_add_feedback.png) |
 | View All Feedback Table | ![View Feedback](docs/screenshots/03_view_feedback.png) |
